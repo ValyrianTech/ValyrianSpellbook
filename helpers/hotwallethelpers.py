@@ -153,6 +153,10 @@ def get_hot_wallet():
 def prompt_decryption_password():
     """Prompt the user for the hot wallet decryption password."""
     global HOT_WALLET_PASSWORD
+    env_password = os.environ.get('SPELLBOOK_WALLET_PASSWORD')
+    if env_password is not None:
+        HOT_WALLET_PASSWORD = env_password
+        return
     # if this is running in pycharm console, make sure 'Emulate terminal in output console' is checked in the configuration
     HOT_WALLET_PASSWORD = getpass.getpass('Enter the password to decrypt the hot wallet: ')
 
