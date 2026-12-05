@@ -537,7 +537,8 @@ class TestPromptDecryptionPassword(unittest.TestCase):
         import helpers.hotwallethelpers as hw_module
         from helpers.hotwallethelpers import prompt_decryption_password
         
-        prompt_decryption_password()
+        with patch.dict('os.environ', {}, clear=True):
+            prompt_decryption_password()
         
         self.assertEqual(hw_module.HOT_WALLET_PASSWORD, 'user_password')
 

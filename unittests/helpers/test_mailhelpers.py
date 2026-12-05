@@ -269,20 +269,23 @@ class TestSendmail(unittest.TestCase):
                 f.write('Test content')
             
             # Make file unreadable
-            os.chmod(template_path, 0o000)
-            
-            try:
-                with patch('helpers.mailhelpers.TEMPLATE_DIR', temp_dir):
-                    result = sendmail(
-                        recipients='test@example.com',
-                        subject='Test Subject',
-                        body_template='test_template'
-                    )
-                    
-                    self.assertFalse(result)
-            finally:
-                # Restore permissions for cleanup
-                os.chmod(template_path, 0o644)
+            original_open = open
+
+            def mock_open_func(path, *args, **kwargs):
+                if 'test_template.txt' in str(path):
+                    raise PermissionError('Permission denied')
+                return original_open(path, *args, **kwargs)
+
+            with patch('helpers.mailhelpers.TEMPLATE_DIR', temp_dir), \
+                 patch('builtins.open', side_effect=mock_open_func):
+                result = sendmail(
+                    recipients='test@example.com',
+                    subject='Test Subject',
+                    body_template='test_template'
+                )
+
+                self.assertFalse(result)
+                mock_log.error.assert_called()
 
 
 class TestModuleConstants(unittest.TestCase):
@@ -611,25 +614,29 @@ class TestModuleConstants(unittest.TestCase):
             image_path = os.path.join(temp_dir, 'logo.png')
             with open(image_path, 'wb') as f:
                 f.write(b'\x89PNG\r\n\x1a\n')
-            os.chmod(image_path, 0o000)
 
-            try:
-                with patch('helpers.mailhelpers.TEMPLATE_DIR', temp_dir), \
-                     patch('helpers.mailhelpers.IMAGE_DIRS', [temp_dir]):
-                    mock_session = MagicMock()
-                    mock_smtp.return_value = mock_session
+            original_open = open
 
-                    result = sendmail(
-                        recipients='test@example.com',
-                        subject='Test Subject',
-                        body_template='test_template',
-                        images={'logo': 'logo.png'}
-                    )
+            def mock_open_func(path, *args, **kwargs):
+                if 'logo.png' in str(path):
+                    raise PermissionError('Permission denied')
+                return original_open(path, *args, **kwargs)
 
-                    self.assertTrue(result)
-                    mock_log.error.assert_called()
-            finally:
-                os.chmod(image_path, 0o644)
+            with patch('helpers.mailhelpers.TEMPLATE_DIR', temp_dir), \
+                 patch('helpers.mailhelpers.IMAGE_DIRS', [temp_dir]), \
+                 patch('builtins.open', side_effect=mock_open_func):
+                mock_session = MagicMock()
+                mock_smtp.return_value = mock_session
+
+                result = sendmail(
+                    recipients='test@example.com',
+                    subject='Test Subject',
+                    body_template='test_template',
+                    images={'logo': 'logo.png'}
+                )
+
+                self.assertTrue(result)
+                mock_log.error.assert_called()
 
     @patch('helpers.mailhelpers.get_enable_smtp', return_value=True)
     @patch('helpers.mailhelpers.load_smtp_settings')
@@ -647,25 +654,29 @@ class TestModuleConstants(unittest.TestCase):
             attachment_path = os.path.join(temp_dir, 'document.pdf')
             with open(attachment_path, 'wb') as f:
                 f.write(b'%PDF-1.4')
-            os.chmod(attachment_path, 0o000)
 
-            try:
-                with patch('helpers.mailhelpers.TEMPLATE_DIR', temp_dir), \
-                     patch('helpers.mailhelpers.ATTACHMENT_DIRS', [temp_dir]):
-                    mock_session = MagicMock()
-                    mock_smtp.return_value = mock_session
+            original_open = open
 
-                    result = sendmail(
-                        recipients='test@example.com',
-                        subject='Test Subject',
-                        body_template='test_template',
-                        attachments={'document.pdf': 'document.pdf'}
-                    )
+            def mock_open_func(path, *args, **kwargs):
+                if 'document.pdf' in str(path):
+                    raise PermissionError('Permission denied')
+                return original_open(path, *args, **kwargs)
 
-                    self.assertTrue(result)
-                    mock_log.error.assert_called()
-            finally:
-                os.chmod(attachment_path, 0o644)
+            with patch('helpers.mailhelpers.TEMPLATE_DIR', temp_dir), \
+                 patch('helpers.mailhelpers.ATTACHMENT_DIRS', [temp_dir]), \
+                 patch('builtins.open', side_effect=mock_open_func):
+                mock_session = MagicMock()
+                mock_smtp.return_value = mock_session
+
+                result = sendmail(
+                    recipients='test@example.com',
+                    subject='Test Subject',
+                    body_template='test_template',
+                    attachments={'document.pdf': 'document.pdf'}
+                )
+
+                self.assertTrue(result)
+                mock_log.error.assert_called()
 
 
 class TestResolveWithin(unittest.TestCase):
