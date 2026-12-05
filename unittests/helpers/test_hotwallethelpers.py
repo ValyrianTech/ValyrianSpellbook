@@ -489,6 +489,22 @@ class TestGetHotWallet(unittest.TestCase):
         self.assertTrue(any('Empty-password decryption of a legacy hot wallet failed' in m for m in warn_messages),
                         f'expected the legacy-decrypt failure warning, got {warn_messages}')
 
+    def test_decrypt_with_empty_password_legacy_decrypt_error_warns(self):
+        """A legacy wallet failing empty-password legacy decryption with ValueError/KeyError/TypeError logs a warning and returns None."""
+        import helpers.hotwallethelpers as hw_module
+
+        legacy_payload = _legacy_encrypt('nonemptypw', b'{"foo": "bar"}')
+
+        with patch('helpers.hotwallethelpers.decrypt_legacy_wallet_data', side_effect=ValueError('boom')), \
+                patch('helpers.hotwallethelpers.LOG') as mock_log:
+            result = hw_module._decrypt_with_empty_password(legacy_payload)
+
+        self.assertIsNone(result)
+        mock_log.warning.assert_called_once()
+        warning_message = mock_log.warning.call_args[0][0]
+        self.assertIn('Empty-password decryption of a legacy hot wallet failed', warning_message)
+        self.assertIn('boom', warning_message)
+
     def test_get_hot_wallet_real_round_trip_tolerates_trailing_newline(self):
         """Round-trip a real AESCipher payload with a trailing newline through get_hot_wallet."""
         import os
@@ -541,6 +557,18 @@ class TestPromptDecryptionPassword(unittest.TestCase):
             prompt_decryption_password()
         
         self.assertEqual(hw_module.HOT_WALLET_PASSWORD, 'user_password')
+
+    @patch('helpers.hotwallethelpers.getpass.getpass')
+    def test_prompt_decryption_password_from_env_var(self, mock_getpass):
+        """Test prompt_decryption_password uses the SPELLBOOK_WALLET_PASSWORD env var instead of prompting"""
+        import helpers.hotwallethelpers as hw_module
+        from helpers.hotwallethelpers import prompt_decryption_password
+
+        with patch.dict('os.environ', {'SPELLBOOK_WALLET_PASSWORD': 'env_password_value'}, clear=True):
+            prompt_decryption_password()
+
+        self.assertEqual(hw_module.HOT_WALLET_PASSWORD, 'env_password_value')
+        mock_getpass.assert_not_called()
 
 
 class TestInsecurePasswordAllowed(unittest.TestCase):
