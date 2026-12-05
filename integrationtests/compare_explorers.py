@@ -158,7 +158,7 @@ class Comparison:
 
         print('\nComparing transaction')
         dicts = transactions
-        ok = self.compare_dict_items(dicts=dicts, item_names=['txid', 'block_height', 'confirmations', 'prime_input_address', 'lock_time'])  # wtxid only given by btc.com
+        ok = self.compare_dict_items(dicts=dicts, item_names=['txid', 'block_height', 'confirmations', 'prime_input_address', 'lock_time'])
         if ok is False:
             all_ok = False
 
@@ -166,7 +166,7 @@ class Comparison:
         for i in range(n_inputs):
             print(f'\nComparing input {i}')
             dicts = {explorer: transactions[explorer]['inputs'][i] for explorer in transactions}
-            ok = self.compare_dict_items(dicts=dicts, item_names=['address', 'value', 'n', 'script'])  # txid is not present in responses from blockchain.info, sequence not given by blocktrail
+            ok = self.compare_dict_items(dicts=dicts, item_names=['address', 'value', 'n', 'script'])  # txid is not present in responses from blockchain.info
             if ok is False:
                 all_ok = False
 

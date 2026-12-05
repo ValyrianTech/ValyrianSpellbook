@@ -7,18 +7,10 @@ Due to the response data each explorer gives or doesn't give, there can be minor
 - Bech32 only supported by Blockchain.info currently!
 
 
-Blocktrail.com:
-- block timestamp is in UTC format which requires converting back to unix timestamp, possible timezone issues!
-- no pushtx, uses blockchain.info instead
-- no bech32!!!
-- block size is wrong because no segwit
-- when requesting all transactions of an address, the inputs of each transaction does not contain the sequence
-- i have noticed some issues on testnet where the total number of transactions of an address is not equal to the actual number of transactions given
-
 Insight:
 - Total received balance and total sent balance are calculated wrong when the change address is the same as the sending address, as a result, when calculating
 the balance, all transactions need to be retrieved.
-- When retrieving transactions, outputs that are currently a 0-conf transaction will be displayed as 'spent' unlike blocktrail and blockchain.info
+- When retrieving transactions, outputs that are currently a 0-conf transaction will be displayed as 'spent' unlike blockchain.info
 - no bech32!!!
 - block size is wrong because no segwit
 - sometimes very slow!

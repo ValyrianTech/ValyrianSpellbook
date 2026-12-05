@@ -8,10 +8,8 @@ class TestExplorerType:
 
     def test_explorer_type_constants(self):
         assert ExplorerType.BLOCKCHAIN_INFO == 'Blockchain.info'
-        assert ExplorerType.BLOCKTRAIL_COM == 'Blocktrail.com'
         assert ExplorerType.INSIGHT == 'Insight'
         assert ExplorerType.CHAIN_SO == 'Chain.so'
-        assert ExplorerType.BTC_COM == 'BTC.com'
         assert ExplorerType.BLOCKSTREAM == 'Blockstream.info'
 
 

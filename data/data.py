@@ -12,8 +12,6 @@ from validators.validators import valid_address
 
 from .blockexplorers.blockchain_info import BlockchainInfoAPI
 from .blockexplorers.blockstream import BlockstreamAPI
-from .blockexplorers.blocktrail_com import BlocktrailComAPI
-from .blockexplorers.btc_com import BTCComAPI
 from .blockexplorers.chain_so import ChainSoAPI
 from .blockexplorers.insight import InsightAPI
 from .explorer import Explorer, ExplorerType
@@ -49,16 +47,11 @@ def initialize_explorers_file():
     first_explorer.priority = 1
 
     second_explorer = Explorer()
-    second_explorer.explorer_type = ExplorerType.BTC_COM
+    second_explorer.explorer_type = ExplorerType.BLOCKCHAIN_INFO
     second_explorer.priority = 2
 
-    third_explorer = Explorer()
-    third_explorer.explorer_type = ExplorerType.BLOCKCHAIN_INFO
-    third_explorer.priority = 3
-
     data = {'blockstream.info': first_explorer.json_encodable(),
-            'btc.com': second_explorer.json_encodable(),
-            'blockchain.info': third_explorer.json_encodable()}
+            'blockchain.info': second_explorer.json_encodable()}
 
     save_to_json_file(EXPLORERS_JSON_FILE, data)
 
@@ -154,12 +147,8 @@ def get_explorer_api(name):
             return BlockchainInfoAPI(testnet=explorer['testnet'])
         elif explorer['type'] == ExplorerType.INSIGHT:
             return InsightAPI(url=explorer['url'], testnet=explorer['testnet'])
-        elif explorer['type'] == ExplorerType.BLOCKTRAIL_COM:
-            return BlocktrailComAPI(key=explorer['api_key'], testnet=explorer['testnet'])
         elif explorer['type'] == ExplorerType.CHAIN_SO:
             return ChainSoAPI(url=explorer['url'], key=explorer.get('api_key', ''), testnet=explorer['testnet'])
-        elif explorer['type'] == ExplorerType.BTC_COM:
-            return BTCComAPI(url=explorer['url'], testnet=explorer['testnet'])
         elif explorer['type'] == ExplorerType.BLOCKSTREAM:
             return BlockstreamAPI(url=explorer['url'], testnet=explorer['testnet'])
         else:

@@ -6,10 +6,8 @@
 class ExplorerType:
     """Base blockchain explorer abstraction with priority fallback."""
     BLOCKCHAIN_INFO = 'Blockchain.info'
-    BLOCKTRAIL_COM = 'Blocktrail.com'
     INSIGHT = 'Insight'
     CHAIN_SO = 'Chain.so'
-    BTC_COM = 'BTC.com'
     BLOCKSTREAM = 'Blockstream.info'
 
 

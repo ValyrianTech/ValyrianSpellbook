@@ -150,21 +150,20 @@ Comprehensive scenarios showcasing what the Valyrian Spellbook can achieve:
 
 Blockexplorers
 --------------
-The default configuration will use Blockchain.info and BTC.com as explorers.  
+The default configuration will use Blockstream.info and Blockchain.info as explorers.  
 It is recommended to keep the default explorers configuration, but if you want to change this:  
 
 Use the **spellbook.py** CLI  to add the blockexplorers you want to use.  
 
 You can add multiple blockexplorers and set a priority for each one, if the first one is offline, the next one will be used.  
-example: **spellbook.py save_explorer blockchain.info Blockchain.info 1**  
+example: **spellbook.py save_explorer blockchain.info Blockchain.info 2**  
 
 Run **spellbook.py save_explorer -h** for more information  
 
 Currently supported blockchain explorers are:  
+* Blockstream.info  
 * Blockchain.info  
-* BTC.com    
 * Any Insight blockexplorer (blockexplorer.com) 
-* Blocktrail.com (testnet seems to be broken, no longer maintained)  
 * Chain.so (SoChain, mainnet only)
 
 Block explorer HTTP requests now use a timeout, so a slow or unresponsive explorer is handled gracefully and the next configured explorer can be used.
@@ -181,7 +180,7 @@ There currently is partial segwit support. It is possible to send to segwit addr
 
 What is not possible yet:  
 * sending from segwit addresses (I'm working on it)  
-* looking up transactions or balances from bech32 addresses (this is because blockchain.info and BTC.com do not support this yet)
+* looking up transactions or balances from bech32 addresses (this is because blockchain.info does not support this yet)
 
 
 ## Development
@@ -203,7 +202,7 @@ This project is licensed under the MIT License. See the [LICENSE](LICENSE) file 
 
 ## Donations and Social Media
 If you find this project useful, consider making a donation to support development:
-[1Woutere8RCF82AgbPCc5F4KuYVvS4meW](https://www.blocktrail.com/BTC/address/1Woutere8RCF82AgbPCc5F4KuYVvS4meW)
+[1Woutere8RCF82AgbPCc5F4KuYVvS4meW](https://blockstream.info/address/1Woutere8RCF82AgbPCc5F4KuYVvS4meW)
 
 Visit [www.valyrian.tech](http://www.valyrian.tech "Valyrian Tech") to keep up with the latest developments!
 

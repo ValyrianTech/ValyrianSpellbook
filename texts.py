@@ -24,8 +24,8 @@ examples:
   - spellbook.py save_explorer blockchain.info Blockchain.info https://testnet.blockchain.info 1 --TESTNET
     -> Save or update an explorer with name 'blockchain.info' in the spellbook with priority 1 to use the testnet instead of mainnet
     
-  - spellbook.py save_explorer blocktrail Blocktrail.com https://api.blocktrail.com/v1 2 -b='ABC123'
-    -> Save or update an explorer with name 'blocktrail.com' in the spellbook with priority 2 and given blocktrail api key    
+  - spellbook.py save_explorer chain.so Chain.so https://sochain.com/api/v3 2 -b='ABC123'
+    -> Save or update an explorer with name 'chain.so' in the spellbook with priority 2 and given SoChain api key    
    
   - spellbook.py save_explorer ... -k=<myapikey> -s=<myapisecret>
     -> Use given api key and api secret to authenticate with the REST API
@@ -37,8 +37,8 @@ examples:
 GET_EXPLORER_CONFIG_DESCRIPTION = 'Get configuration info about a specific explorer.'
 GET_EXPLORER_CONFIG_EPILOG = '''
 examples:
-  - spellbook.py get_explorer_config blocktrail.com
-    -> Get configuration info about a specific explorer with id 'blocktrail.com'
+  - spellbook.py get_explorer_config blockchain.info
+    -> Get configuration info about a specific explorer with id 'blockchain.info'
     
   - spellbook.py get_explorer_config ... -k=<myapikey> -s=<myapisecret>
     -> Use given api key and api secret to authenticate with the REST API
@@ -50,8 +50,8 @@ examples:
 DELETE_EXPLORER_DESCRIPTION = 'Delete a specific explorer.'
 DELETE_EXPLORER_EPILOG = '''
 examples:
-  - spellbook.py delete_explorer blocktrail.com
-    -> Delete the explorer with id 'blocktrail.com'
+  - spellbook.py delete_explorer blockchain.info
+    -> Delete the explorer with id 'blockchain.info'
   
   - spellbook.py delete_explorer ... -k=<myapikey> -s=<myapisecret>
     -> Use given api key and api secret to authenticate with the REST API
@@ -444,8 +444,8 @@ examples:
   - spellbook.py check_triggers mytrigger
     -> Check the trigger with id 'mytrigger' and activate it if conditions have been fulfilled
 
-  - spellbook.py check_triggers mytrigger --explorer=blocktrail.com
-    -> Check the trigger with id 'mytrigger' and activate it if conditions have been fulfilled using the blocktrail.com explorers
+  - spellbook.py check_triggers mytrigger --explorer=blockchain.info
+    -> Check the trigger with id 'mytrigger' and activate it if conditions have been fulfilled using the blockchain.info explorer
 
   - spellbook.py check_triggers ... -k=<myapikey> -s=<myapisecret>
     -> Use given api key and api secret to authenticate with the REST API

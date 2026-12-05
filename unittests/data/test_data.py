@@ -17,11 +17,9 @@ class TestInitializeExplorersFile:
         mock_save.assert_called_once()
         saved_data = mock_save.call_args[0][1]
         assert 'blockstream.info' in saved_data
-        assert 'btc.com' in saved_data
         assert 'blockchain.info' in saved_data
         assert saved_data['blockstream.info']['priority'] == 1
-        assert saved_data['btc.com']['priority'] == 2
-        assert saved_data['blockchain.info']['priority'] == 3
+        assert saved_data['blockchain.info']['priority'] == 2
 
 
 class TestGetExplorers:
@@ -102,10 +100,10 @@ class TestSaveExplorer:
     @mock.patch('data.data.load_from_json_file')
     def test_save_explorer_partial_config(self, mock_load, mock_save):
         mock_load.return_value = {}
-        config = {'type': 'BTC.com'}
+        config = {'type': 'Chain.so'}
         data.save_explorer('myexplorer', config)
         saved = mock_save.call_args[0][1]
-        assert saved['myexplorer']['type'] == 'BTC.com'
+        assert saved['myexplorer']['type'] == 'Chain.so'
         assert saved['myexplorer']['url'] == ''
         assert saved['myexplorer']['priority'] == 0
 
@@ -156,7 +154,7 @@ class TestDeleteExplorer:
     @mock.patch('data.data.save_to_json_file')
     @mock.patch('data.data.load_from_json_file')
     def test_delete_explorer_exists(self, mock_load, mock_save):
-        mock_load.return_value = {'myexplorer': {'type': 'Blockstream.info'}, 'other': {'type': 'BTC.com'}}
+        mock_load.return_value = {'myexplorer': {'type': 'Blockstream.info'}, 'other': {'type': 'Chain.so'}}
         data.delete_explorer('myexplorer')
         saved = mock_save.call_args[0][1]
         assert 'myexplorer' not in saved
@@ -165,7 +163,7 @@ class TestDeleteExplorer:
     @mock.patch('data.data.save_to_json_file')
     @mock.patch('data.data.load_from_json_file')
     def test_delete_explorer_not_exists(self, mock_load, mock_save):
-        mock_load.return_value = {'other': {'type': 'BTC.com'}}
+        mock_load.return_value = {'other': {'type': 'Chain.so'}}
         data.delete_explorer('nonexistent')
         mock_save.assert_not_called()
 
@@ -193,20 +191,8 @@ class TestGetExplorerAPI:
         assert result is not None
 
     @mock.patch('data.data.load_from_json_file')
-    def test_get_explorer_api_blocktrail(self, mock_load):
-        mock_load.return_value = {'test': {'type': ExplorerType.BLOCKTRAIL_COM, 'api_key': 'key', 'testnet': False}}
-        result = data.get_explorer_api('test')
-        assert result is not None
-
-    @mock.patch('data.data.load_from_json_file')
     def test_get_explorer_api_chainso(self, mock_load):
         mock_load.return_value = {'test': {'type': ExplorerType.CHAIN_SO, 'url': 'http://example.com', 'testnet': False}}
-        result = data.get_explorer_api('test')
-        assert result is not None
-
-    @mock.patch('data.data.load_from_json_file')
-    def test_get_explorer_api_btc_com(self, mock_load):
-        mock_load.return_value = {'test': {'type': ExplorerType.BTC_COM, 'url': 'http://example.com', 'testnet': False}}
         result = data.get_explorer_api('test')
         assert result is not None
 

@@ -337,7 +337,7 @@ class TestSaveExplorer:
     def test_save_explorer(self, mock_post):
         spellbook.args = make_args(
             name='blockstream', type='Blockstream', priority='1',
-            testnet=False, url=None, blocktrail_key='',
+            testnet=False, url=None, explorer_api_key='',
             explorer=None, api_key='k', api_secret='s'
         )
         save_explorer()
