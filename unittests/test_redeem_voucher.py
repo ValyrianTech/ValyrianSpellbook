@@ -13,6 +13,7 @@ package (``apps.Voucher...``). It is therefore loaded by file path with
 
 import importlib.util
 import os
+import stat
 import threading
 from unittest import mock
 
@@ -61,6 +62,26 @@ def test_atomic_write_lines_replaces_existing(module, tmp_path):
     module._atomic_write_lines(str(path), ['z'])
 
     assert path.read_text() == 'z\n'
+
+
+def test_atomic_write_lines_preserves_existing_mode(module, tmp_path):
+    path = tmp_path / 'existing.txt'
+    path.write_text('x\ny\n')
+    os.chmod(path, 0o640)
+
+    module._atomic_write_lines(str(path), ['a'])
+
+    assert stat.S_IMODE(os.stat(path).st_mode) == 0o640
+
+
+def test_atomic_write_lines_new_file_uses_umask_derived_mode(module, tmp_path):
+    mask = os.umask(0)
+    os.umask(mask)
+
+    path = tmp_path / 'new.txt'
+    module._atomic_write_lines(str(path), ['a'])
+
+    assert stat.S_IMODE(os.stat(path).st_mode) == 0o666 & ~mask
 
 
 def test_atomic_write_lines_cleans_up_on_error(module, tmp_path):

@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 import os
+import stat
 import tempfile
 
 try:
@@ -57,6 +58,15 @@ def _atomic_write_lines(path, lines):
         tmp.flush()
         os.fsync(tmp.fileno())
         tmp.close()
+        if os.path.exists(path):
+            mode = stat.S_IMODE(os.stat(path).st_mode)
+        else:
+            umask = os.umask(0)
+            try:
+                mode = 0o666 & ~umask
+            finally:
+                os.umask(umask)
+        os.chmod(tmp_path, mode)
         os.replace(tmp_path, path)
     finally:
         if os.path.exists(tmp_path):
