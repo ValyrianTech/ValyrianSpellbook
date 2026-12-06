@@ -7,6 +7,7 @@ import logging
 import os
 import subprocess
 import sys
+import tempfile
 import time
 import traceback
 import uuid
@@ -1123,25 +1124,14 @@ class SpellbookRESTAPI(Bottle):
             return HTTPResponse(status=403, body={"error": f"File type {file_type} is not allowed"})
 
         if file_type == 'video/mp4':
-            # Audio file comes from FlutterFlow, which uses a different codec that is incompatible, convert to opus
-            # save the uploaded file to disk, remove the old files if they exists
-            if os.path.exists('tmp_audio.mp3'):
-                os.remove('tmp_audio.mp3')
-
-            if os.path.exists('opus_audio.opus'):
-                os.remove('opus_audio.opus')
-
-            # Reset the file pointer to the beginning
+            # Audio file comes from FlutterFlow, which uses a different codec that is
+            # incompatible; convert it to opus. Use a per-request temporary directory
+            # (outside the shared CWD) so concurrent requests cannot clobber each
+            # other's files and the temp files are always cleaned up.
             uploaded_file.file.seek(0)
-            uploaded_file.save('tmp_audio.mp3')
-            LOG.info("Saved temporary file to disk: tmp_audio.mp3")
-
-            convert_aac_to_opus('tmp_audio.mp3', 'opus_audio.opus')
-
-            # replace uploaded file with the opus file
+            mp4_content = uploaded_file.file.read()
             uploaded_file.filename = 'opus_audio.opus'
-            with open('opus_audio.opus', 'rb') as opus_fp:
-                uploaded_file.file = io.BytesIO(opus_fp.read())
+            uploaded_file.file = _transcode_mp4_to_opus(mp4_content)
 
 
         # Reset the file pointer to the beginning
@@ -1163,6 +1153,25 @@ class SpellbookRESTAPI(Bottle):
         end = time.time()
         transcription['calculation_time'] = end - start
         return transcription
+
+def _transcode_mp4_to_opus(mp4_content):
+    """Transcode AAC/MP4 audio bytes to Opus using per-request temp files.
+
+    Each call uses its own private temporary directory so concurrent
+    transcription requests cannot race on shared filenames. The directory
+    (and its files) are removed automatically when the context exits, even
+    if the conversion raises.
+    """
+    with tempfile.TemporaryDirectory() as tmpdir:
+        mp4_path = os.path.join(tmpdir, 'audio.mp4')
+        opus_path = os.path.join(tmpdir, 'audio.opus')
+        with open(mp4_path, 'wb') as mp4_fp:
+            mp4_fp.write(mp4_content)
+        convert_aac_to_opus(mp4_path, opus_path)
+        with open(opus_path, 'rb') as opus_fp:
+            data = opus_fp.read()
+    return io.BytesIO(data)
+
 
 def convert_aac_to_opus(input_file, opus_file):
     """Convert an AAC audio file to Opus format using ffmpeg."""

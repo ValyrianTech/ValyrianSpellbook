@@ -11,7 +11,7 @@ blockchain_info = spellbook_call('get_latest_block', '-e=blockchain.info')
 print('Getting latest block from Blockstream.info')
 blockstream_info = spellbook_call('get_latest_block', '-e=blockstream.info')
 
-if not (blockchain_info['block']['time'] == blockstream_info['block']['time']):
+if blockchain_info['block']['time'] != blockstream_info['block']['time']:
     print('Not all times are the same!')
     print('Blockchain.info:   {}'.format(blockchain_info['block']['time']))
     print('Blockstream.info: {}'.format(blockstream_info['block']['time']))

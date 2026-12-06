@@ -1,7 +1,6 @@
 #!/usr/bin/env python
 from helpers.setupscripthelpers import spellbook_call
 
-
 print('Starting Spellbook integration test: explorers')
 print('----------------------------------------------\n')
 

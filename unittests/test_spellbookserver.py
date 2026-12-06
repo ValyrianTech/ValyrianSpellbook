@@ -6,6 +6,7 @@ The SpellbookRESTAPI.__init__ starts a web server via self.run(), so we mock
 that out and test the endpoint callbacks as static methods.
 """
 import importlib.util
+import io
 import logging
 import os
 import re
@@ -38,6 +39,7 @@ from spellbookserver import (
     _redact_explorers,
     _require_json_field,
     _require_xpub_field,
+    _transcode_mp4_to_opus,
     convert_aac_to_opus,
     enable_cors,
 )
@@ -1997,12 +1999,10 @@ class TestTranscribe:
     @patch('spellbookserver.get_allowed_extensions_transcribe', return_value='mp3,mp4')
     @patch('spellbookserver.get_max_file_size_transcribe', return_value=1000000)
     @patch('spellbookserver.magic.Magic')
-    @patch('spellbookserver.os.path.exists', return_value=False)
-    @patch('spellbookserver.os.remove')
     @patch('spellbookserver.convert_aac_to_opus')
     @patch('spellbookserver.LOG')
     @patch('spellbookserver.get_cors_allowed_origins', return_value=[])
-    def test_transcribe_mp4_conversion(self, mock_cors, mock_log, mock_convert, mock_remove, mock_exists, mock_magic_cls, mock_max, mock_ext, mock_enable, mock_req):
+    def test_transcribe_mp4_conversion(self, mock_cors, mock_log, mock_convert, mock_magic_cls, mock_max, mock_ext, mock_enable, mock_req):
         mock_req.method = 'POST'
         mock_file = MagicMock()
         mock_file.filename = 'test.mp4'
@@ -2012,13 +2012,18 @@ class TestTranscribe:
         mock_mime.from_buffer.return_value = 'video/mp4'
         mock_magic_cls.return_value = mock_mime
 
+        def fake_convert(input_file, opus_file):
+            with open(opus_file, 'wb') as f:
+                f.write(b'opus_data')
+
+        mock_convert.side_effect = fake_convert
+
         mock_segment1 = MagicMock()
         mock_segment1.start = 0.0
         mock_segment1.end = 2.0
         mock_segment1.text = 'Converted audio'
 
-        with patch('spellbookserver.WHISPER_MODEL', create=True) as mock_whisper, \
-             patch('builtins.open', mock_open(read_data=b'opus_data')):
+        with patch('spellbookserver.WHISPER_MODEL', create=True) as mock_whisper:
             mock_whisper.transcribe.return_value = ([mock_segment1], MagicMock())
             result = SpellbookRESTAPI.transcribe()
             mock_convert.assert_called_once()
@@ -2029,13 +2034,11 @@ class TestTranscribe:
     @patch('spellbookserver.get_allowed_extensions_transcribe', return_value='mp3,mp4')
     @patch('spellbookserver.get_max_file_size_transcribe', return_value=1000000)
     @patch('spellbookserver.magic.Magic')
-    @patch('spellbookserver.os.path.exists', return_value=True)
-    @patch('spellbookserver.os.remove')
     @patch('spellbookserver.convert_aac_to_opus')
     @patch('spellbookserver.LOG')
     @patch('spellbookserver.get_cors_allowed_origins', return_value=[])
-    def test_transcribe_mp4_cleanup_old_files(self, mock_cors, mock_log, mock_convert, mock_remove, mock_exists, mock_magic_cls, mock_max, mock_ext, mock_enable, mock_req):
-        """Test that old temp files are cleaned up before MP4 conversion (lines 875, 878)."""
+    def test_transcribe_mp4_no_cwd_files(self, mock_cors, mock_log, mock_convert, mock_magic_cls, mock_max, mock_ext, mock_enable, mock_req):
+        """MP4 conversion uses per-request temp files, not shared CWD filenames."""
         mock_req.method = 'POST'
         mock_file = MagicMock()
         mock_file.filename = 'test.mp4'
@@ -2045,19 +2048,63 @@ class TestTranscribe:
         mock_mime.from_buffer.return_value = 'video/mp4'
         mock_magic_cls.return_value = mock_mime
 
+        convert_inputs = []
+
+        def fake_convert(input_file, opus_file):
+            convert_inputs.append(input_file)
+            with open(opus_file, 'wb') as f:
+                f.write(b'opus_data')
+
+        mock_convert.side_effect = fake_convert
+
         mock_segment1 = MagicMock()
         mock_segment1.start = 0.0
         mock_segment1.end = 2.0
         mock_segment1.text = 'Converted audio'
 
-        with patch('spellbookserver.WHISPER_MODEL', create=True) as mock_whisper, \
-             patch('builtins.open', mock_open(read_data=b'opus_data')):
+        with patch('spellbookserver.WHISPER_MODEL', create=True) as mock_whisper:
             mock_whisper.transcribe.return_value = ([mock_segment1], MagicMock())
-            SpellbookRESTAPI.transcribe()
-            # Verify old files were removed
-            remove_calls = [str(c) for c in mock_remove.call_args_list]
-            assert any('tmp_audio.mp3' in c for c in remove_calls)
-            assert any('opus_audio.opus' in c for c in remove_calls)
+            result = SpellbookRESTAPI.transcribe()
+
+        mock_convert.assert_called_once()
+        assert result['full_text'] == 'Converted audio'
+        assert convert_inputs and all('tmp_audio.mp3' not in p for p in convert_inputs)
+        assert not os.path.exists('tmp_audio.mp3')
+        assert not os.path.exists('opus_audio.opus')
+
+    def test_transcode_mp4_to_opus_returns_bytesio(self):
+        def fake_convert(input_file, opus_file):
+            with open(opus_file, 'wb') as f:
+                f.write(b'opus_data')
+
+        with patch('spellbookserver.convert_aac_to_opus', side_effect=fake_convert) as mock_convert:
+            result = _transcode_mp4_to_opus(b'mp4bytes')
+
+        assert isinstance(result, io.BytesIO)
+        assert result.read() == b'opus_data'
+        mock_convert.assert_called_once()
+
+    def test_transcode_mp4_to_opus_cleans_up_on_error(self):
+        with patch('spellbookserver.convert_aac_to_opus', side_effect=ValueError('boom')), \
+             pytest.raises(ValueError):
+            _transcode_mp4_to_opus(b'x')
+
+    def test_transcode_mp4_to_opus_isolated_per_request(self):
+        convert_inputs = []
+
+        def fake_convert(input_file, opus_file):
+            convert_inputs.append(input_file)
+            with open(opus_file, 'wb') as f:
+                f.write(b'opus_data')
+
+        with patch('spellbookserver.convert_aac_to_opus', side_effect=fake_convert):
+            first = _transcode_mp4_to_opus(b'one')
+            second = _transcode_mp4_to_opus(b'two')
+
+        assert first.read() == b'opus_data'
+        assert second.read() == b'opus_data'
+        assert len(convert_inputs) == 2
+        assert convert_inputs[0] != convert_inputs[1]
 
 
 class TestWhisperModelLoading:
