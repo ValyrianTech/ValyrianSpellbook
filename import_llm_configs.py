@@ -43,6 +43,18 @@ def parse_context_size(context_str: str) -> int:
         return 4096
 
 
+def parse_max_tokens(max_tokens_str: str) -> int:
+    """Parse max tokens string to integer"""
+    if not max_tokens_str or max_tokens_str.strip() == '':
+        return 4096  # Default max tokens
+
+    try:
+        # Remove any commas and convert to int
+        return int(max_tokens_str.replace(',', ''))
+    except (ValueError, AttributeError):
+        return 4096
+
+
 def parse_vision_capability(vision_str: str) -> bool:
     """Parse vision capability string to boolean"""
     if not vision_str or vision_str.strip() == '':
@@ -59,6 +71,7 @@ def create_llm_config(model_data: dict[str, str]) -> dict[str, Any]:
     output_price = parse_price(model_data['Output_Price'])
     context_size = parse_context_size(model_data['Context Size'])
     vision = parse_vision_capability(model_data['Vision'])
+    max_tokens = parse_max_tokens(model_data.get('Max Tokens', ''))
     
     # CSV prices are per million tokens, so use them directly with 1M multiplier
     prompt_tokens_cost = input_price
@@ -83,7 +96,7 @@ def create_llm_config(model_data: dict[str, str]) -> dict[str, Any]:
         'context_length': context_size,
         'prompt_template': '',
         'chat': True,  # All modern LLM models support chat format
-        'max_tokens': 4096
+        'max_tokens': max_tokens
     }
     
     return config
@@ -215,6 +228,7 @@ def main():
             print(f"  Output: ${config['completion_tokens_cost']:.2f}/1M tokens")
             print(f"  Context: {config['context_length']} tokens")
             print(f"  Vision: {config['vision']}")
+            print(f"  Max tokens: {config['max_tokens']}")
             success_count += 1
         else:
             # Save via direct function call (no API)
