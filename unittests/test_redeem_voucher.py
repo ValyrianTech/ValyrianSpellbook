@@ -162,3 +162,71 @@ def test_missing_voucher_file_created(module, tmp_path, monkeypatch):
     assert active_file.read_text() == ''
     send.assert_not_called()
     assert rv.http_response == {'error': 'Invalid voucher received: v1'}
+
+
+def test_lock_taken_on_dedicated_lock_file_and_data_reread_fresh(module, tmp_path, monkeypatch):
+    monkeypatch.setattr(module, 'VOUCHER_DIR', str(tmp_path))
+    active_file = tmp_path / 'active_vouchers.txt'
+    active_file.write_text('v1\nv2\n')
+
+    monkeypatch.setattr(module, 'get_btc_price', lambda currency: 100000.0)
+
+    rv = module.RedeemVoucher(json={'voucher': 'v1', 'address': VALID_MAINNET_ADDRESS})
+    send = mock.Mock()
+    monkeypatch.setattr(rv, 'send_redeem_transaction', send)
+
+    locked_names = []
+
+    def fake_lock(lock_file):
+        assert os.path.basename(lock_file.name) == 'active_vouchers.lock'
+        locked_names.append(lock_file.name)
+        # Simulate a concurrent redeemer that already replaced the data file
+        # (new inode) after we acquired the lock on the dedicated lock file.
+        active_file.write_text('v2\n')
+
+    monkeypatch.setattr(module, '_lock', fake_lock)
+
+    rv.run()
+
+    assert locked_names == [str(tmp_path / 'active_vouchers.lock')]
+    send.assert_not_called()
+    assert rv.http_response == {'error': 'Invalid voucher received: v1'}
+    assert active_file.read_text() == 'v2\n'
+
+
+def test_lock_file_created_when_missing(module, tmp_path, monkeypatch):
+    monkeypatch.setattr(module, 'VOUCHER_DIR', str(tmp_path))
+    active_file = tmp_path / 'active_vouchers.txt'
+    active_file.write_text('v1\n')
+
+    monkeypatch.setattr(module, 'get_btc_price', lambda currency: 100000.0)
+
+    rv = module.RedeemVoucher(json={'voucher': 'v1', 'address': VALID_MAINNET_ADDRESS})
+    monkeypatch.setattr(rv, 'send_redeem_transaction', lambda address, amount: 'txid')
+    monkeypatch.setattr(rv, 'send_notification_email', mock.Mock())
+
+    lock_file = tmp_path / 'active_vouchers.lock'
+    assert not lock_file.exists()
+
+    rv.run()
+
+    assert lock_file.exists()
+    assert rv.http_response['txid'] == 'txid'
+
+
+def test_run_with_fcntl_none_noop_lock(module, tmp_path, monkeypatch):
+    monkeypatch.setattr(module, 'VOUCHER_DIR', str(tmp_path))
+    active_file = tmp_path / 'active_vouchers.txt'
+    active_file.write_text('v1\n')
+
+    monkeypatch.setattr(module, 'get_btc_price', lambda currency: 100000.0)
+
+    rv = module.RedeemVoucher(json={'voucher': 'v1', 'address': VALID_MAINNET_ADDRESS})
+    monkeypatch.setattr(rv, 'send_redeem_transaction', lambda address, amount: 'txid')
+    monkeypatch.setattr(rv, 'send_notification_email', mock.Mock())
+
+    with mock.patch.object(module, 'fcntl', None):
+        rv.run()
+
+    assert rv.http_response['txid'] == 'txid'
+    assert active_file.read_text() == ''
