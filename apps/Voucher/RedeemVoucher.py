@@ -73,6 +73,44 @@ def _unlock(lock_file):
         fcntl.flock(lock_file, fcntl.LOCK_UN)
 
 
+def _read_active_vouchers(active_vouchers_file):
+    with open(active_vouchers_file) as data_file:
+        return [line.strip() for line in data_file.readlines() if line.strip()]
+
+
+def _claim_voucher(active_vouchers_file, lock_file_path, voucher):
+    with open(lock_file_path, 'a+') as lock_file:
+        _lock(lock_file)
+        try:
+            active_vouchers = _read_active_vouchers(active_vouchers_file)
+
+            if voucher not in active_vouchers:
+                return False
+
+            remaining = [v for v in active_vouchers if v != voucher]
+            _atomic_write_lines(active_vouchers_file, remaining)
+            LOG.info('Valid voucher received, claiming voucher and sending transaction now')
+            return True
+        finally:
+            _unlock(lock_file)
+
+
+def _restore_voucher(active_vouchers_file, lock_file_path, voucher):
+    with open(lock_file_path, 'a+') as lock_file:
+        _lock(lock_file)
+        try:
+            active_vouchers = _read_active_vouchers(active_vouchers_file)
+
+            if voucher not in active_vouchers:
+                restored = active_vouchers + [voucher]
+                _atomic_write_lines(active_vouchers_file, restored)
+                LOG.warning('Redeem transaction failed, restored voucher %s to the active list' % voucher)
+            else:
+                LOG.info('Voucher %s is already in the active list, not restoring again' % voucher)
+        finally:
+            _unlock(lock_file)
+
+
 class RedeemVoucher(SpellbookScript):
 
     def run(self, *args, **kwargs):
@@ -108,26 +146,15 @@ class RedeemVoucher(SpellbookScript):
             with open(active_vouchers_file, 'w') as output_file:
                 output_file.write('')
 
-        with open(lock_file_path, 'a+') as lock_file:
-            _lock(lock_file)
-            try:
-                with open(active_vouchers_file) as data_file:
-                    active_vouchers = [line.strip() for line in data_file.readlines() if line.strip()]
-
-                if voucher not in active_vouchers:
-                    return self.exit_with_error(message='Invalid voucher received: %s' % voucher)
-
-                remaining = [v for v in active_vouchers if v != voucher]
-                _atomic_write_lines(active_vouchers_file, remaining)
-                LOG.info('Valid voucher received, claiming voucher and sending transaction now')
-            finally:
-                _unlock(lock_file)
+        if not _claim_voucher(active_vouchers_file, lock_file_path, voucher):
+            return self.exit_with_error(message='Invalid voucher received: %s' % voucher)
 
         txid = self.send_redeem_transaction(address=address, amount=amount_sat)
 
         if txid is not None:
             self.send_notification_email(voucher=voucher, amount_usd=VOUCHER_AMOUNT_USD, amount_sat=amount_sat, btc_price=btc_price, txid=txid)
         else:
+            _restore_voucher(active_vouchers_file, lock_file_path, voucher)
             self.send_alert_email(voucher=voucher, address=address, txid=txid)
             return self.exit_with_error(message='Unable to send redeem transaction')
 
@@ -164,7 +191,8 @@ class RedeemVoucher(SpellbookScript):
         action.mail_body_template = os.path.join('Voucher', 'templates', 'Alert.txt')  # The spellbook will search for the template in the 'email_templates' and in the 'apps' directory, subdirectories are allowed, just need to specify the full path as shown here
         action.mail_variables = {'VOUCHER': voucher,
                                  'ADDRESS': address,
-                                 'TXID': txid}
+                                 'TXID': txid,
+                                 'RESTORED': 'YES'}
 
         return action.run()
 

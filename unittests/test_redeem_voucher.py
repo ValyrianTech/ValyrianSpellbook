@@ -144,6 +144,42 @@ def test_failed_send_sends_alert(module, tmp_path, monkeypatch):
 
     alert.assert_called_once()
     assert rv.http_response == {'error': 'Unable to send redeem transaction'}
+    assert active_file.read_text() == 'v1\n'
+
+
+def test_failed_send_restore_is_idempotent(module, tmp_path, monkeypatch):
+    monkeypatch.setattr(module, 'VOUCHER_DIR', str(tmp_path))
+    active_file = tmp_path / 'active_vouchers.txt'
+    active_file.write_text('v1\n')
+
+    monkeypatch.setattr(module, 'get_btc_price', lambda currency: 100000.0)
+
+    rv = module.RedeemVoucher(json={'voucher': 'v1', 'address': VALID_MAINNET_ADDRESS})
+
+    def fake_send(address, amount):
+        # Simulate an operator re-adding the voucher while the send fails
+        active_file.write_text('v1\n')
+        return None
+
+    monkeypatch.setattr(rv, 'send_redeem_transaction', fake_send)
+    monkeypatch.setattr(rv, 'send_alert_email', mock.Mock())
+
+    rv.run()
+
+    assert active_file.read_text() == 'v1\n'
+
+
+def test_send_alert_email_includes_restored_variable(module, monkeypatch):
+    action = mock.Mock()
+    monkeypatch.setattr(module, 'get_action', lambda action_id, action_type: action)
+
+    module.RedeemVoucher.send_alert_email(voucher='v1', address=VALID_MAINNET_ADDRESS, txid=None)
+
+    assert action.mail_variables['VOUCHER'] == 'v1'
+    assert action.mail_variables['ADDRESS'] == VALID_MAINNET_ADDRESS
+    assert action.mail_variables['TXID'] is None
+    assert action.mail_variables['RESTORED'] == 'YES'
+    action.run.assert_called_once()
 
 
 def test_missing_voucher_file_created(module, tmp_path, monkeypatch):
