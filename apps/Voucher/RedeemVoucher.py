@@ -1,6 +1,12 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 import os
+import tempfile
+
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 
 from action.actiontype import ActionType
 from action.sendtransactionaction import TransactionType
@@ -42,6 +48,31 @@ VOUCHER_AMOUNT_USD = 5.00
 ##########################################################################################################
 
 
+def _atomic_write_lines(path, lines):
+    dir_path = os.path.dirname(path)
+    tmp = tempfile.NamedTemporaryFile('w', dir=dir_path, delete=False)
+    tmp_path = tmp.name
+    try:
+        tmp.write('\n'.join(lines) + ('\n' if lines else ''))
+        tmp.flush()
+        os.fsync(tmp.fileno())
+        tmp.close()
+        os.replace(tmp_path, path)
+    finally:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+
+
+def _lock(lock_file):
+    if fcntl is not None:
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
+
+
+def _unlock(lock_file):
+    if fcntl is not None:
+        fcntl.flock(lock_file, fcntl.LOCK_UN)
+
+
 class RedeemVoucher(SpellbookScript):
 
     def run(self, *args, **kwargs):
@@ -76,24 +107,23 @@ class RedeemVoucher(SpellbookScript):
             with open(active_vouchers_file, 'w') as output_file:
                 output_file.write('')
 
-        active_vouchers = []
-        with open(active_vouchers_file, 'r') as input_file:
-            for active_voucher in input_file.readlines():
-                active_vouchers.append(active_voucher.strip())
+        with open(active_vouchers_file, 'r+') as lock_file:
+            _lock(lock_file)
+            try:
+                active_vouchers = [line.strip() for line in lock_file.readlines() if line.strip()]
 
-        if voucher in active_vouchers:
-            LOG.info('Valid voucher received, sending transaction now')
-            txid = self.send_redeem_transaction(address=address, amount=amount_sat)
+                if voucher not in active_vouchers:
+                    return self.exit_with_error(message='Invalid voucher received: %s' % voucher)
 
-        else:
-            return self.exit_with_error(message='Invalid voucher received: %s' % voucher)
+                remaining = [v for v in active_vouchers if v != voucher]
+                _atomic_write_lines(active_vouchers_file, remaining)
+                LOG.info('Valid voucher received, claiming voucher and sending transaction now')
+            finally:
+                _unlock(lock_file)
+
+        txid = self.send_redeem_transaction(address=address, amount=amount_sat)
 
         if txid is not None:
-            with open(active_vouchers_file, 'w') as output_file:
-                for active_voucher in active_vouchers:
-                    if active_voucher != voucher:
-                        output_file.write('%s\n' % active_voucher)
-
             self.send_notification_email(voucher=voucher, amount_usd=VOUCHER_AMOUNT_USD, amount_sat=amount_sat, btc_price=btc_price, txid=txid)
         else:
             self.send_alert_email(voucher=voucher, address=address, txid=txid)
