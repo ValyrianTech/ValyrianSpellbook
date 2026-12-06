@@ -69,6 +69,7 @@ def _atomic_write_lines(path, lines):
         os.chmod(tmp_path, mode)
         os.replace(tmp_path, path)
     finally:
+        tmp.close()
         if os.path.exists(tmp_path):
             os.unlink(tmp_path)
 
