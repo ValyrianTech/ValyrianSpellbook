@@ -101,16 +101,18 @@ class RedeemVoucher(SpellbookScript):
         amount_sat = int(amount_btc * 1e8)
 
         active_vouchers_file = os.path.join(VOUCHER_DIR, 'active_vouchers.txt')
+        lock_file_path = os.path.join(VOUCHER_DIR, 'active_vouchers.lock')
 
         # Create an empty file if it doesn't exist yet
         if not os.path.exists(active_vouchers_file):
             with open(active_vouchers_file, 'w') as output_file:
                 output_file.write('')
 
-        with open(active_vouchers_file, 'r+') as lock_file:
+        with open(lock_file_path, 'a+') as lock_file:
             _lock(lock_file)
             try:
-                active_vouchers = [line.strip() for line in lock_file.readlines() if line.strip()]
+                with open(active_vouchers_file) as data_file:
+                    active_vouchers = [line.strip() for line in data_file.readlines() if line.strip()]
 
                 if voucher not in active_vouchers:
                     return self.exit_with_error(message='Invalid voucher received: %s' % voucher)
