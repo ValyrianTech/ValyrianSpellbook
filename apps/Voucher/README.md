@@ -18,3 +18,9 @@ Components:
 * HTTP POST trigger
 * python script
 * SendTransaction (Send2Single) action
+
+Concurrency safety:
+-------------------
+Voucher redemption is concurrency-safe: the active-voucher store is locked and each voucher is
+claimed atomically before the payout transaction is sent, so a voucher cannot be redeemed twice
+even if multiple requests arrive at once.
