@@ -1,15 +1,14 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 import os
-import requests
 
 from action.actiontype import ActionType
 from action.sendtransactionaction import TransactionType
 from helpers.actionhelpers import get_action
 from helpers.configurationhelpers import get_app_data_dir, get_use_testnet
 from helpers.hotwallethelpers import get_address_from_wallet
-from helpers.http_helpers import DEFAULT_HTTP_TIMEOUT
 from helpers.loghelpers import LOG
+from helpers.pricehelpers import get_btc_price
 from spellbookscripts.spellbookscript import SpellbookScript
 from validators.validators import valid_address, valid_bech32_address
 
@@ -61,19 +60,12 @@ class RedeemVoucher(SpellbookScript):
         else:
             return self.exit_with_error(message='Address %s is not valid!' % self.json['address'])
 
-        # Get the current BTC price from bitcoinaverage
-        url = 'https://apiv2.bitcoinaverage.com/indices/global/ticker/BTC{currency}'.format(currency='USD')
-        LOG.info('Retrieving BTCUSD price from bitcoinaverage.com')
-        LOG.info('GET %s' % url)
-        try:
-            r = requests.get(url=url, timeout=DEFAULT_HTTP_TIMEOUT)
-            price_data = r.json()
-        except Exception as ex:
-            LOG.error('Unable to retrieve BTC price from bitcoinaverage.com: %s' % ex)
+        # Get the current BTC price
+        btc_price = get_btc_price(currency='USD')
+        if btc_price is None:
             self.http_response = {'error': 'Unable to convert USD amount to BTC amount'}
             return
 
-        btc_price = price_data['last']
         amount_btc = round(number=VOUCHER_AMOUNT_USD/btc_price, ndigits=8)
         amount_sat = int(amount_btc * 1e8)
 
