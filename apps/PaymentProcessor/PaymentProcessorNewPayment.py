@@ -1,7 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 import os
-import requests
 import time
 from datetime import datetime
 
@@ -11,8 +10,8 @@ from helpers.actionhelpers import get_action
 from helpers.triggerhelpers import get_trigger
 from trigger.triggertype import TriggerType
 from helpers.configurationhelpers import get_host, get_port, get_use_testnet
-from helpers.http_helpers import DEFAULT_HTTP_TIMEOUT
 from helpers.hotwallethelpers import get_address_from_wallet
+from helpers.pricehelpers import get_btc_price
 from paymentprocessorscript import PaymentProcessorScript, PaymentRequest, ACCOUNT, LISTENER_TIMEOUT, REQUEST_TIMEOUT
 
 
@@ -49,25 +48,14 @@ class PaymentProcessorNewPayment(PaymentProcessorScript):
             # Use the number of times the trigger has been triggered as the index in the hot wallet account
             payment_request.address = get_address_from_wallet(account=ACCOUNT, index=self.triggered)
 
-            # Get the current BTC price from bitcoinaverage
-            url = 'https://apiv2.bitcoinaverage.com/indices/global/ticker/BTC{currency}'.format(currency=payment_request.currency)
-            LOG.info('Retrieving BTC%s price from bitcoinaverage.com' % payment_request.currency)
-            LOG.info('GET %s' % url)
-            try:
-                r = requests.get(url=url, timeout=DEFAULT_HTTP_TIMEOUT)
-                price_data = r.json()
-            except Exception as ex:
-                LOG.error('Unable to retrieve BTC price from bitcoinaverage.com: %s' % ex)
+            # Get the current BTC price
+            price_btc = get_btc_price(currency=payment_request.currency)
+            if price_btc is None:
                 self.http_response = {'error': 'Unable to convert %s amount to BTC amount' % payment_request.currency}
                 return
 
-            payment_request.price_btc = price_data['last']
-            payment_request.price_timestamp = price_data['timestamp']
-
-            if payment_request.price_btc == 0:
-                LOG.error('BTC price can not be 0!')
-                self.http_response = {'error': 'Unable to convert %s amount to BTC amount' % payment_request.currency}
-                return
+            payment_request.price_btc = price_btc
+            payment_request.price_timestamp = int(time.time())
 
             payment_request.amount_btc = int(payment_request.amount_fiat/payment_request.price_btc * 1e8)
 
