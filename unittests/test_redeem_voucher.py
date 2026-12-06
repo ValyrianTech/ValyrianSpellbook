@@ -13,6 +13,7 @@ package (``apps.Voucher...``). It is therefore loaded by file path with
 
 import importlib.util
 import os
+import threading
 from unittest import mock
 
 import pytest
@@ -145,6 +146,7 @@ def test_failed_send_sends_alert(module, tmp_path, monkeypatch):
     alert.assert_called_once()
     assert rv.http_response == {'error': 'Unable to send redeem transaction'}
     assert active_file.read_text() == 'v1\n'
+    assert active_file.read_text().splitlines() == ['v1']
 
 
 def test_failed_send_restore_is_idempotent(module, tmp_path, monkeypatch):
@@ -266,3 +268,43 @@ def test_run_with_fcntl_none_noop_lock(module, tmp_path, monkeypatch):
 
     assert rv.http_response['txid'] == 'txid'
     assert active_file.read_text() == ''
+
+
+def test_concurrent_redemption_only_one_wins(module, tmp_path, monkeypatch):
+    monkeypatch.setattr(module, 'VOUCHER_DIR', str(tmp_path))
+    active_vouchers_file = tmp_path / 'active_vouchers.txt'
+    active_vouchers_file.write_text('v1\n')
+
+    monkeypatch.setattr(module, 'get_btc_price', lambda currency: 100000.0)
+
+    rv1 = module.RedeemVoucher(json={'voucher': 'v1', 'address': VALID_MAINNET_ADDRESS})
+    rv2 = module.RedeemVoucher(json={'voucher': 'v1', 'address': VALID_MAINNET_ADDRESS})
+
+    monkeypatch.setattr(rv1, 'send_redeem_transaction', mock.Mock(return_value='txid'))
+    monkeypatch.setattr(rv2, 'send_redeem_transaction', mock.Mock(return_value='txid'))
+    monkeypatch.setattr(rv1, 'send_notification_email', mock.Mock())
+    monkeypatch.setattr(rv2, 'send_notification_email', mock.Mock())
+
+    barrier = threading.Barrier(2)
+    results = {}
+
+    def redeem(rv, name):
+        barrier.wait()
+        rv.run()
+        results[name] = rv.http_response
+
+    threads = [
+        threading.Thread(target=redeem, args=(rv1, 'rv1')),
+        threading.Thread(target=redeem, args=(rv2, 'rv2')),
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    responses = [results['rv1'], results['rv2']]
+
+    assert sum(1 for response in responses if 'txid' in response) == 1
+    assert sum(1 for response in responses if response == {'error': 'Invalid voucher received: v1'}) == 1
+
+    assert active_vouchers_file.read_text() == ''
