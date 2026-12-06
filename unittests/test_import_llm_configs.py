@@ -66,6 +66,38 @@ def test_parse_context_size_invalid():
 
 
 # ---------------------------------------------------------------------------
+# parse_max_tokens
+# ---------------------------------------------------------------------------
+
+def test_parse_max_tokens_basic():
+    assert import_llm_configs.parse_max_tokens('32768') == 32768
+
+
+def test_parse_max_tokens_with_commas():
+    assert import_llm_configs.parse_max_tokens('32,768') == 32768
+
+
+def test_parse_max_tokens_empty():
+    assert import_llm_configs.parse_max_tokens('') == 4096
+
+
+def test_parse_max_tokens_none():
+    assert import_llm_configs.parse_max_tokens(None) == 4096
+
+
+def test_parse_max_tokens_whitespace():
+    assert import_llm_configs.parse_max_tokens('  ') == 4096
+
+
+def test_parse_max_tokens_strips_whitespace():
+    assert import_llm_configs.parse_max_tokens(' 8192 ') == 8192
+
+
+def test_parse_max_tokens_invalid():
+    assert import_llm_configs.parse_max_tokens('abc') == 4096
+
+
+# ---------------------------------------------------------------------------
 # parse_vision_capability
 # ---------------------------------------------------------------------------
 
@@ -117,6 +149,7 @@ def _sample_model_data():
         'Output_Price': '$10.00',
         'Context Size': '128000',
         'Vision': 'TRUE',
+        'Max Tokens': '4096',
     }
 
 
@@ -172,6 +205,20 @@ def test_create_llm_config_different_provider():
     config = import_llm_configs.create_llm_config(data)
     assert config['llm_name'] == 'Anthropic:claude-3'
     assert config['llm_server_type'] == 'Anthropic'
+
+
+def test_create_llm_config_max_tokens_32768():
+    data = _sample_model_data()
+    data['Max Tokens'] = '32768'
+    config = import_llm_configs.create_llm_config(data)
+    assert config['max_tokens'] == 32768
+
+
+def test_create_llm_config_max_tokens_missing_key():
+    data = _sample_model_data()
+    del data['Max Tokens']
+    config = import_llm_configs.create_llm_config(data)
+    assert config['max_tokens'] == 4096
 
 
 # ---------------------------------------------------------------------------
@@ -280,6 +327,7 @@ def test_main_dry_run(tmp_path, capsys):
     assert 'Would save: OpenAI:gpt-4o' in captured.out
     assert 'Would save: OpenAI:gpt-4o-mini' in captured.out
     assert 'Would save: Anthropic:claude-3' in captured.out
+    assert 'Max tokens: 4096' in captured.out
     assert 'DRY RUN COMPLETE' in captured.out
 
 
