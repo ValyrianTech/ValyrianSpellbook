@@ -1,6 +1,9 @@
 ALERT: something went wrong during sending of a redeem transaction
 check what went wrong immediately!
 
+The voucher $VOUCHER$ has been automatically restored (RESTORED: $RESTORED$) to the
+active voucher list and can be retried.
+
 txid:
 $TXID$
 
