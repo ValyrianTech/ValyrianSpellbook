@@ -232,10 +232,17 @@ class TestConfigurationGetters:
 
     def test_get_enable_smtp(self):
         """Test getting enable_smtp"""
+        from configparser import ConfigParser
+
+        mock_config = ConfigParser()
+        mock_config.add_section('SMTP')
+        mock_config.set('SMTP', 'enable_smtp', 'false')
+
         try:
-            result = get_enable_smtp()
-            assert isinstance(result, bool)
-            assert result is False
+            with mock.patch('helpers.configurationhelpers.spellbook_config', return_value=mock_config):
+                result = get_enable_smtp()
+                assert isinstance(result, bool)
+                assert result is False
         except (ValueError, KeyError, TypeError):
             return
 
