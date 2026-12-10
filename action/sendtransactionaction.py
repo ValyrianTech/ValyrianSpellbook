@@ -592,7 +592,9 @@ class SendTransactionAction(Action):
                 linked_address = [linked_address for input_address, linked_address in data['LAL'] if input_address == prime_input_address_of_utxo]
                 # There should be exactly 1 linked address
                 if len(linked_address) == 1:
-                    distribution[linked_address[0]] = utxo.value
+                    # Accumulate instead of overwrite: multiple utxos of the sending address can map to
+                    # the same linked address, in which case their values must be summed.
+                    distribution[linked_address[0]] = distribution.get(linked_address[0], 0) + utxo.value
                 else:
                     LOG.error(f'Something went wrong with the LAL: found {len(linked_address)} linked addresses, should be exactly 1!')
                     raise ValueError(f'Something went wrong with the LAL: found {len(linked_address)} linked addresses, should be exactly 1!')

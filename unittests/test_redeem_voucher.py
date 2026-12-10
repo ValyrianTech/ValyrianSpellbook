@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 """Tests for the Voucher RedeemVoucher app module.
 
 Covers the TOCTOU double-spend / non-atomic-write fix: the voucher is atomically
@@ -87,9 +86,8 @@ def test_atomic_write_lines_new_file_uses_umask_derived_mode(module, tmp_path):
 def test_atomic_write_lines_cleans_up_on_error(module, tmp_path):
     path = tmp_path / 'target.txt'
 
-    with mock.patch('os.replace', side_effect=OSError('boom')):
-        with pytest.raises(OSError):
-            module._atomic_write_lines(str(path), ['a'])
+    with mock.patch('os.replace', side_effect=OSError('boom')), pytest.raises(OSError):
+        module._atomic_write_lines(str(path), ['a'])
 
     assert os.listdir(tmp_path) == []
 
@@ -105,10 +103,10 @@ def test_atomic_write_lines_closes_tmp_on_error(module, tmp_path):
         recorded.append(tmp)
         return tmp
 
-    with mock.patch('tempfile.NamedTemporaryFile', side_effect=recording_named_temporary_file):
-        with mock.patch('os.fsync', side_effect=OSError('fsync boom')):
-            with pytest.raises(OSError):
-                module._atomic_write_lines(str(path), ['a'])
+    with mock.patch('tempfile.NamedTemporaryFile', side_effect=recording_named_temporary_file), \
+         mock.patch('os.fsync', side_effect=OSError('fsync boom')), \
+         pytest.raises(OSError):
+        module._atomic_write_lines(str(path), ['a'])
 
     assert len(recorded) == 1
     assert recorded[0].closed is True
@@ -119,10 +117,9 @@ def test_lock_unlock_noop_when_fcntl_missing(module, tmp_path):
     path = tmp_path / 'lock.txt'
     path.write_text('')
 
-    with mock.patch.object(module, 'fcntl', None):
-        with open(path, 'r+') as fh:
-            module._lock(fh)
-            module._unlock(fh)
+    with mock.patch.object(module, 'fcntl', None), open(path, 'r+') as fh:
+        module._lock(fh)
+        module._unlock(fh)
 
 
 def test_claim_removes_voucher_before_send(module, tmp_path, monkeypatch):
@@ -203,7 +200,6 @@ def test_failed_send_restore_is_idempotent(module, tmp_path, monkeypatch):
     def fake_send(address, amount):
         # Simulate an operator re-adding the voucher while the send fails
         active_file.write_text('v1\n')
-        return None
 
     monkeypatch.setattr(rv, 'send_redeem_transaction', fake_send)
     monkeypatch.setattr(rv, 'send_alert_email', mock.Mock())
