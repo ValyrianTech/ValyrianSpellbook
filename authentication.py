@@ -10,6 +10,7 @@ import secrets
 import string
 import tempfile
 import threading
+import time
 
 import simplejson
 
@@ -23,6 +24,8 @@ CONFIGURATION_FILE = os.path.join(PROGRAM_DIR, 'configuration', 'spellbook.conf'
 _API_KEY_ALPHABET = string.ascii_letters + string.digits
 LAST_NONCES: dict[str, int] = {}
 _NONCE_LOCK = threading.Lock()
+_NONCE_GEN_LOCK = threading.Lock()
+_LAST_GENERATED_NONCE = 0
 
 
 class AuthenticationStatus:
@@ -137,6 +140,23 @@ def signature(data, nonce, secret):
         raise ValueError('The secret must be a string with a length of a multiple of 4!')
 
     return base64.b64encode(hmac.new(base64.b64decode(secret), hash_message(data, nonce), hashlib.sha512).digest()).decode()
+
+
+def next_nonce():
+    """
+    Return a nonce that is strictly greater than any previously returned by this process.
+
+    Combines a wall-clock nanosecond value with a per-process monotonic counter so that
+    rapid successive or concurrent calls never collide or go backwards. The server
+    enforces a strictly increasing nonce per API key, so every client sharing a key must
+    generate nonces in the same unit (nanoseconds).
+
+    :return: An integer nonce
+    """
+    global _LAST_GENERATED_NONCE
+    with _NONCE_GEN_LOCK:
+        _LAST_GENERATED_NONCE = max(_LAST_GENERATED_NONCE + 1, time.time_ns())
+        return _LAST_GENERATED_NONCE
 
 
 def check_authentication(headers, data):

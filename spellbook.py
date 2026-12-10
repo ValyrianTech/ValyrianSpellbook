@@ -5,14 +5,13 @@
 import argparse
 import os
 import sys
-import time
 
 import requests
 import simplejson
 
 import texts
 from action.actiontype import ActionType
-from authentication import signature
+from authentication import next_nonce, signature
 from helpers.configurationhelpers import (
     get_host,
     get_key,
@@ -553,7 +552,7 @@ def add_authentication_headers(headers=None, data=None):
     if headers is None:
         headers = {'Content-Type': 'application/json'}
 
-    nonce = round(time.time() * 1000)
+    nonce = next_nonce()
 
     headers.update({'API_Key': args.api_key,
                     'API_Sign': signature(data, nonce, args.api_secret),

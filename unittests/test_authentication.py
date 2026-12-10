@@ -133,6 +133,44 @@ class TestSignature:
         assert result1 == result2
 
 
+class TestNextNonce:
+    """Tests for the shared next_nonce generator used by every API client."""
+
+    def test_next_nonce_uses_nanosecond_clock(self):
+        with mock.patch.object(authentication, '_LAST_GENERATED_NONCE', 0), \
+             mock.patch('authentication.time.time_ns', return_value=1_700_000_000_000_000_000):
+            assert authentication.next_nonce() == 1_700_000_000_000_000_000
+
+    def test_next_nonce_is_strictly_increasing(self):
+        nonces = [authentication.next_nonce() for _ in range(100)]
+        assert all(later > earlier for earlier, later in zip(nonces, nonces[1:]))
+
+    def test_next_nonce_never_regresses_when_clock_goes_backwards(self):
+        with mock.patch.object(authentication, '_LAST_GENERATED_NONCE', 10_000), \
+             mock.patch('authentication.time.time_ns', return_value=1):
+            first = authentication.next_nonce()
+            second = authentication.next_nonce()
+        assert first == 10_001
+        assert second == 10_002
+
+    def test_next_nonce_is_unique_across_threads(self):
+        results = []
+        lock = threading.Lock()
+
+        def worker():
+            local = [authentication.next_nonce() for _ in range(50)]
+            with lock:
+                results.extend(local)
+
+        threads = [threading.Thread(target=worker) for _ in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+        assert len(results) == len(set(results))
+
+
 class TestInitializeApiKeysFile:
     """Tests for initialize_api_keys_file function"""
 
