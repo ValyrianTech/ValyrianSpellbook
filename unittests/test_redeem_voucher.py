@@ -86,9 +86,8 @@ def test_atomic_write_lines_new_file_uses_umask_derived_mode(module, tmp_path):
 def test_atomic_write_lines_cleans_up_on_error(module, tmp_path):
     path = tmp_path / 'target.txt'
 
-    with mock.patch('os.replace', side_effect=OSError('boom')):
-        with pytest.raises(OSError):
-            module._atomic_write_lines(str(path), ['a'])
+    with mock.patch('os.replace', side_effect=OSError('boom')), pytest.raises(OSError):
+        module._atomic_write_lines(str(path), ['a'])
 
     assert os.listdir(tmp_path) == []
 
@@ -104,10 +103,10 @@ def test_atomic_write_lines_closes_tmp_on_error(module, tmp_path):
         recorded.append(tmp)
         return tmp
 
-    with mock.patch('tempfile.NamedTemporaryFile', side_effect=recording_named_temporary_file):
-        with mock.patch('os.fsync', side_effect=OSError('fsync boom')):
-            with pytest.raises(OSError):
-                module._atomic_write_lines(str(path), ['a'])
+    with mock.patch('tempfile.NamedTemporaryFile', side_effect=recording_named_temporary_file), \
+         mock.patch('os.fsync', side_effect=OSError('fsync boom')), \
+         pytest.raises(OSError):
+        module._atomic_write_lines(str(path), ['a'])
 
     assert len(recorded) == 1
     assert recorded[0].closed is True

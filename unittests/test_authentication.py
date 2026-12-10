@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+import itertools
 import json
 import os
 import threading
@@ -143,7 +144,7 @@ class TestNextNonce:
 
     def test_next_nonce_is_strictly_increasing(self):
         nonces = [authentication.next_nonce() for _ in range(100)]
-        assert all(later > earlier for earlier, later in zip(nonces, nonces[1:]))
+        assert all(later > earlier for earlier, later in itertools.pairwise(nonces))
 
     def test_next_nonce_never_regresses_when_clock_goes_backwards(self):
         with mock.patch.object(authentication, '_LAST_GENERATED_NONCE', 10_000), \
