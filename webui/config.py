@@ -77,7 +77,7 @@ class Settings:
 
     # Web UI server settings
     WEBUI_HOST: str = "0.0.0.0"
-    WEBUI_PORT: int = 5001
+    WEBUI_PORT: int = 5002
 
     @property
     def DEBUG(self) -> bool:
