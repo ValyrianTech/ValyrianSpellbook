@@ -1190,6 +1190,38 @@ class TestGetDistributionSend2LAL:
     @mock.patch('action.sendtransactionaction.valid_xpub')
     @mock.patch('action.sendtransactionaction.valid_block_height')
     @mock.patch('action.sendtransactionaction.get_lal')
+    @mock.patch('action.sendtransactionaction.prime_input_address')
+    def test_get_distribution_send2lal_duplicate_linked_address_accumulates(
+            self, mock_prime, mock_get_lal, mock_valid_height, mock_valid_xpub,
+            mock_valid_address, mock_valid_amount):
+        """Two utxos mapping to the same linked address must be summed, not silently overwritten."""
+        mock_valid_amount.return_value = True
+        mock_valid_address.return_value = True
+        mock_valid_xpub.return_value = True
+        mock_valid_height.return_value = True
+        mock_get_lal.return_value = {'LAL': [('prime_addr', 'shared_linked_addr')]}
+        mock_prime.return_value = {'prime_input_address': 'prime_addr'}
+
+        from action.sendtransactionaction import TransactionInput
+        action = SendTransactionAction('test_send_tx')
+        action.sending_address = '1SendAddress'
+        action.registration_xpub = 'xpub123'
+        action.registration_block_height = 700000
+        action.unspent_outputs = [
+            TransactionInput(address='1SendAddress', value=30000, output_hash='hash1', output_n=0, confirmations=6),
+            TransactionInput(address='1SendAddress', value=20000, output_hash='hash2', output_n=1, confirmations=6),
+        ]
+
+        distribution = action.get_distribution('Send2LAL', 50000)
+
+        # Both utxos map to the same linked address; their values must be summed (not overwritten).
+        assert distribution == {'shared_linked_addr': 50000}
+
+    @mock.patch('action.sendtransactionaction.valid_amount')
+    @mock.patch('action.sendtransactionaction.valid_address')
+    @mock.patch('action.sendtransactionaction.valid_xpub')
+    @mock.patch('action.sendtransactionaction.valid_block_height')
+    @mock.patch('action.sendtransactionaction.get_lal')
     def test_get_distribution_send2lal_invalid_data(self, mock_get_lal, mock_valid_height, mock_valid_xpub,
                                                      mock_valid_address, mock_valid_amount):
         mock_valid_amount.return_value = True
