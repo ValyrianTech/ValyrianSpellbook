@@ -23,7 +23,7 @@ class TestSettings:
         monkeypatch.delenv("SPELLBOOK_SESSION_HTTPS_ONLY", raising=False)
         s = Settings()
         assert s.WEBUI_HOST == "0.0.0.0"
-        assert s.WEBUI_PORT == 5001
+        assert s.WEBUI_PORT == 5002
         assert s.DEBUG is False
         assert s.SESSION_COOKIE_HTTPS_ONLY is False
         assert isinstance(s.SESSION_SECRET_KEY, str)
