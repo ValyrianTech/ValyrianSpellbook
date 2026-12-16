@@ -804,7 +804,8 @@ class SpellbookRESTAPI(Bottle):
     def save_trigger(trigger_id):
         """Save or update a trigger configuration."""
         response.content_type = 'application/json'
-        return save_trigger(trigger_id, **request.json)
+        data = request.json if isinstance(request.json, dict) else {}
+        return save_trigger(trigger_id, **data)
 
     @staticmethod
     @output_json
@@ -947,7 +948,8 @@ class SpellbookRESTAPI(Bottle):
     def save_action(action_id):
         """Save or update an action configuration."""
         response.content_type = 'application/json'
-        return save_action(action_id, **request.json)
+        data = request.json if isinstance(request.json, dict) else {}
+        return save_action(action_id, **data)
 
     @staticmethod
     @output_json

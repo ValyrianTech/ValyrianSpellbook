@@ -1305,6 +1305,17 @@ class TestTriggerEndpoints:
             mock_save.assert_called_once_with('trig1', type='Manual')
 
     @patch('spellbookserver.response')
+    @patch('spellbookserver.save_trigger')
+    @patch('spellbookserver.request')
+    def test_save_trigger_non_dict_json(self, mock_req, mock_save, mock_resp):
+        with patch('decorators.check_authentication') as mock_dec:
+            mock_dec.return_value = 'OK'
+            mock_req.json = []
+            mock_save.return_value = {'success': True}
+            SpellbookRESTAPI.save_trigger('trig1')
+            mock_save.assert_called_once_with('trig1')
+
+    @patch('spellbookserver.response')
     @patch('spellbookserver.delete_trigger')
     def test_delete_trigger(self, mock_del, mock_resp):
         with patch('decorators.check_authentication') as mock_dec:
@@ -1648,6 +1659,17 @@ class TestActionEndpoints:
             mock_save.return_value = {'success': True}
             SpellbookRESTAPI.save_action('act1')
             mock_save.assert_called_once_with('act1', type='Command')
+
+    @patch('spellbookserver.response')
+    @patch('spellbookserver.save_action')
+    @patch('spellbookserver.request')
+    def test_save_action_non_dict_json(self, mock_req, mock_save, mock_resp):
+        with patch('decorators.check_authentication') as mock_dec:
+            mock_dec.return_value = 'OK'
+            mock_req.json = []
+            mock_save.return_value = {'success': True}
+            SpellbookRESTAPI.save_action('act1')
+            mock_save.assert_called_once_with('act1')
 
     @patch('spellbookserver.response')
     @patch('spellbookserver.delete_action')
