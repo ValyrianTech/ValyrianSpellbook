@@ -37,6 +37,7 @@ from spellbookserver import (
     _is_redacted_header,
     _redact,
     _redact_explorers,
+    _request_data,
     _require_json_field,
     _require_xpub_field,
     _transcode_mp4_to_opus,
@@ -312,6 +313,25 @@ class TestLogToLogger:
             # Should have logged the body key
             body_calls = [str(c) for c in mock_req_log.info.call_args_list]
             assert any('BODY' in b for b in body_calls)
+
+    def test_log_to_logger_non_dict_json_body(self):
+        """Test log_to_logger does not log body lines for non-dict JSON body."""
+        with patch('spellbookserver.request') as mock_req, \
+             patch('spellbookserver.response') as mock_resp, \
+             patch('spellbookserver.REQUESTS_LOG') as mock_req_log, \
+             patch('spellbookserver.LOG'):
+            mock_req.remote_addr = '127.0.0.1'
+            mock_req.method = 'POST'
+            mock_req.url = 'http://localhost/save'
+            mock_req.headers = {}
+            mock_req.json = []
+            mock_resp.status = '200 OK'
+
+            api = MagicMock(spec=SpellbookRESTAPI)
+            wrapper = SpellbookRESTAPI.log_to_logger(api, lambda: 'done')
+            result = wrapper()
+            assert result == 'done'
+            assert not any('BODY' in str(c) for c in mock_req_log.info.call_args_list)
 
     def test_log_to_logger_exception(self):
         """Test log_to_logger handles exceptions and logs them."""
@@ -1037,6 +1057,38 @@ class TestRequireJsonFieldHelpers:
             _require_xpub_field()
 
 
+class TestRequestDataHelper:
+    @patch('spellbookserver.request')
+    def test_non_dict_json_returns_empty(self, mock_req):
+        mock_req.json = []
+        mock_req.query = {}
+        assert _request_data() == {}
+
+    @patch('spellbookserver.request')
+    def test_non_dict_json_with_query(self, mock_req):
+        mock_req.json = 'a string'
+        mock_req.query = {'key': 'val'}
+        assert _request_data() == {'key': 'val'}
+
+    @patch('spellbookserver.request')
+    def test_dict_json_merged_with_query(self, mock_req):
+        mock_req.json = {'a': 1, 'b': 2}
+        mock_req.query = {'c': 3}
+        assert _request_data() == {'a': 1, 'b': 2, 'c': 3}
+
+    @patch('spellbookserver.request')
+    def test_query_overrides_json(self, mock_req):
+        mock_req.json = {'param': 'from_json'}
+        mock_req.query = {'param': 'from_query'}
+        assert _request_data() == {'param': 'from_query'}
+
+    @patch('spellbookserver.request')
+    def test_allowed_keys_filters(self, mock_req):
+        mock_req.json = {'a': 1, 'b': 2}
+        mock_req.query = {'c': 3}
+        assert _request_data(allowed_keys={'a', 'c'}) == {'a': 1, 'c': 3}
+
+
 class TestInputEndpointsValidation:
     @patch('spellbookserver.response')
     @patch('spellbookserver.get_sil')
@@ -1253,6 +1305,17 @@ class TestTriggerEndpoints:
             mock_save.assert_called_once_with('trig1', type='Manual')
 
     @patch('spellbookserver.response')
+    @patch('spellbookserver.save_trigger')
+    @patch('spellbookserver.request')
+    def test_save_trigger_non_dict_json(self, mock_req, mock_save, mock_resp):
+        with patch('decorators.check_authentication') as mock_dec:
+            mock_dec.return_value = 'OK'
+            mock_req.json = []
+            mock_save.return_value = {'success': True}
+            SpellbookRESTAPI.save_trigger('trig1')
+            mock_save.assert_called_once_with('trig1')
+
+    @patch('spellbookserver.response')
     @patch('spellbookserver.delete_trigger')
     def test_delete_trigger(self, mock_del, mock_resp):
         with patch('decorators.check_authentication') as mock_dec:
@@ -1289,6 +1352,28 @@ class TestTriggerEndpoints:
         mock_verify.return_value = {'valid': False}
         result = SpellbookRESTAPI.verify_signed_message('trig1')
         assert result['valid'] is False
+
+    @patch('spellbookserver.response')
+    @patch('spellbookserver.verify_signed_message')
+    @patch('spellbookserver.request')
+    def test_verify_signed_message_non_dict_json(self, mock_req, mock_verify, mock_resp):
+        mock_req.json = []
+        mock_req.query = {}
+        mock_verify.return_value = {'valid': True}
+        result = SpellbookRESTAPI.verify_signed_message('trig1')
+        assert result['valid'] is True
+        mock_verify.assert_called_once_with('trig1')
+
+    @patch('spellbookserver.response')
+    @patch('spellbookserver.verify_signed_message')
+    @patch('spellbookserver.request')
+    def test_verify_signed_message_ignores_unknown_keys(self, mock_req, mock_verify, mock_resp):
+        mock_req.json = {'address': 'addr', 'message': 'hello', 'signature': 'sig123', 'data': 'd', 'ipfs_object': 'ipfs', 'unknown_key': 'x'}
+        mock_req.query = {'another_unknown': 'y'}
+        mock_verify.return_value = {'valid': True}
+        result = SpellbookRESTAPI.verify_signed_message('trig1')
+        assert result['valid'] is True
+        mock_verify.assert_called_once_with('trig1', address='addr', message='hello', signature='sig123', data='d', ipfs_object='ipfs')
 
     @patch('spellbookserver.response')
     @patch('spellbookserver.sign_message')
@@ -1390,6 +1475,67 @@ class TestHttpRequestEndpoints:
         SpellbookRESTAPI.http_get_request('trig1')
         mock_get.assert_called_once_with('trig1', param1='from_query')
 
+    @patch('spellbookserver.response')
+    @patch('spellbookserver.http_get_request')
+    @patch('spellbookserver.request')
+    def test_http_get_request_non_dict_json(self, mock_req, mock_get, mock_resp):
+        mock_req.json = []
+        mock_req.query = {}
+        mock_get.return_value = {'data': 'ok'}
+        SpellbookRESTAPI.http_get_request('trig1')
+        mock_get.assert_called_once_with('trig1')
+
+    @patch('spellbookserver.response')
+    @patch('spellbookserver.http_get_request')
+    @patch('spellbookserver.request')
+    def test_http_get_request_string_json(self, mock_req, mock_get, mock_resp):
+        mock_req.json = 'a string'
+        mock_req.query = {}
+        mock_get.return_value = {'data': 'ok'}
+        SpellbookRESTAPI.http_get_request('trig1')
+        mock_get.assert_called_once_with('trig1')
+
+    @patch('spellbookserver.response')
+    @patch('spellbookserver.http_post_request')
+    @patch('spellbookserver.request')
+    def test_http_post_request_non_dict_json(self, mock_req, mock_post, mock_resp):
+        mock_req.json = []
+        mock_req.query = {}
+        mock_post.return_value = {'data': 'ok'}
+        SpellbookRESTAPI.http_post_request('trig1')
+        mock_post.assert_called_once_with('trig1')
+
+    @patch('spellbookserver.response')
+    @patch('spellbookserver.http_delete_request')
+    @patch('spellbookserver.request')
+    def test_http_delete_request_non_dict_json(self, mock_req, mock_del, mock_resp):
+        mock_req.json = []
+        mock_req.query = {}
+        mock_del.return_value = {'data': 'ok'}
+        SpellbookRESTAPI.http_delete_request('trig1')
+        mock_del.assert_called_once_with('trig1')
+
+    @patch('spellbookserver.response')
+    @patch('spellbookserver.http_options_request')
+    @patch('spellbookserver.request')
+    def test_http_options_request_non_dict_json(self, mock_req, mock_opt, mock_resp):
+        mock_req.json = []
+        mock_req.query = {}
+        mock_opt.return_value = {'data': 'ok'}
+        SpellbookRESTAPI.http_options_request('trig1')
+        mock_opt.assert_called_once_with('trig1')
+
+    @patch('spellbookserver.response')
+    @patch('spellbookserver.http_get_request')
+    @patch('spellbookserver.request')
+    def test_html_request_non_dict_json(self, mock_req, mock_get, mock_resp):
+        mock_req.json = []
+        mock_req.query = {}
+        mock_get.return_value = '<html>ok</html>'
+        result = SpellbookRESTAPI.html_request('trig1')
+        assert result == '<html>ok</html>'
+        mock_get.assert_called_once_with('trig1')
+
 
 class TestQrEndpoint:
     @patch('spellbookserver.response')
@@ -1408,10 +1554,32 @@ class TestQrEndpoint:
     @patch('spellbookserver.request')
     def test_qr_with_query(self, mock_req, mock_qr, mock_resp):
         mock_req.json = None
-        mock_req.query = {'text': 'hello'}
+        mock_req.query = {'message': 'hello'}
         mock_qr.return_value = b'png_data'
         SpellbookRESTAPI.qr()
-        mock_qr.assert_called_once_with(text='hello')
+        mock_qr.assert_called_once_with(message='hello')
+
+    @patch('spellbookserver.response')
+    @patch('spellbookserver.generate_qr')
+    @patch('spellbookserver.request')
+    def test_qr_non_dict_json(self, mock_req, mock_qr, mock_resp):
+        mock_req.json = []
+        mock_req.query = {}
+        mock_qr.return_value = b'png_data'
+        result = SpellbookRESTAPI.qr()
+        assert result == b'png_data'
+        mock_qr.assert_called_once_with()
+
+    @patch('spellbookserver.response')
+    @patch('spellbookserver.generate_qr')
+    @patch('spellbookserver.request')
+    def test_qr_ignores_unknown_keys(self, mock_req, mock_qr, mock_resp):
+        mock_req.json = {'message': 'hello', 'border': 2, 'box_size': 32, 'error': 'M', 'version': 5, 'unknown_key': 'x'}
+        mock_req.query = {'another_unknown': 'y'}
+        mock_qr.return_value = b'png_data'
+        result = SpellbookRESTAPI.qr()
+        assert result == b'png_data'
+        mock_qr.assert_called_once_with(message='hello', border=2, box_size=32, error='M', version=5)
 
 
 class TestActionEndpoints:
@@ -1493,6 +1661,17 @@ class TestActionEndpoints:
             mock_save.assert_called_once_with('act1', type='Command')
 
     @patch('spellbookserver.response')
+    @patch('spellbookserver.save_action')
+    @patch('spellbookserver.request')
+    def test_save_action_non_dict_json(self, mock_req, mock_save, mock_resp):
+        with patch('decorators.check_authentication') as mock_dec:
+            mock_dec.return_value = 'OK'
+            mock_req.json = []
+            mock_save.return_value = {'success': True}
+            SpellbookRESTAPI.save_action('act1')
+            mock_save.assert_called_once_with('act1')
+
+    @patch('spellbookserver.response')
     @patch('spellbookserver.delete_action')
     def test_delete_action(self, mock_del, mock_resp):
         with patch('decorators.check_authentication') as mock_dec:
@@ -1551,6 +1730,17 @@ class TestFileDownload:
         result = SpellbookRESTAPI.file_download('trig1')
         assert result == b'file_data'
         assert mock_resp.content_type == 'image/png'
+
+    @patch('spellbookserver.response')
+    @patch('spellbookserver.file_download')
+    @patch('spellbookserver.request')
+    def test_file_download_non_dict_json(self, mock_req, mock_dl, mock_resp):
+        mock_req.json = []
+        mock_req.query = {}
+        mock_dl.return_value = b'file_data'
+        result = SpellbookRESTAPI.file_download('trig1')
+        assert result == b'file_data'
+        mock_dl.assert_called_once_with('trig1')
 
 
 class TestCheckTriggers:

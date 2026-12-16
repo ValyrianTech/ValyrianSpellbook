@@ -182,6 +182,24 @@ def _require_xpub_field():
     return xpub
 
 
+def _request_data(allowed_keys=None):
+    """Return the merged JSON-body + query-string request data.
+
+    Only a dict JSON body is used; any non-dict JSON value (list, number,
+    string, bool) is ignored so handlers can never crash on an odd payload.
+    Query-string parameters take priority over JSON-body values. When
+    ``allowed_keys`` is provided the result is filtered to those keys so that
+    arbitrary caller-supplied parameters cannot become unexpected keyword
+    arguments downstream.
+    """
+    body = request.json if isinstance(request.json, dict) else {}
+    query = dict(request.query)
+    data = {**body, **query}
+    if allowed_keys is not None:
+        data = {key: value for key, value in data.items() if key in allowed_keys}
+    return data
+
+
 def enable_cors(fn):
     """Decorator that adds CORS headers to a route's response."""
     @wraps(fn)
@@ -456,7 +474,7 @@ class SpellbookRESTAPI(Bottle):
                         value = REDACTED_VALUE
                     REQUESTS_LOG.info('  HEADERS | {}: {}'.format(key, str(value).encode('utf-8')))
 
-            if request.json is not None:
+            if isinstance(request.json, dict):
                 for key, value in _redact(request.json).items():
                     REQUESTS_LOG.info('  BODY | {}: {}'.format(key, str(value).encode('utf-8')))
 
@@ -786,7 +804,8 @@ class SpellbookRESTAPI(Bottle):
     def save_trigger(trigger_id):
         """Save or update a trigger configuration."""
         response.content_type = 'application/json'
-        return save_trigger(trigger_id, **request.json)
+        data = request.json if isinstance(request.json, dict) else {}
+        return save_trigger(trigger_id, **data)
 
     @staticmethod
     @output_json
@@ -810,11 +829,7 @@ class SpellbookRESTAPI(Bottle):
     def verify_signed_message(trigger_id):
         """verify signed message endpoint."""
         response.content_type = 'application/json'
-        data = request.json if request.json is not None else {}
-
-        # Also add parameters passed via the query string to the data, if any parameters have the same name then the query string has priority
-        query = dict(request.query)
-        data.update(query)
+        data = _request_data(allowed_keys={'address', 'message', 'signature', 'data', 'ipfs_object'})
 
         return verify_signed_message(trigger_id, **data)
 
@@ -834,11 +849,7 @@ class SpellbookRESTAPI(Bottle):
     def http_options_request(trigger_id):
         """http options request endpoint."""
         response.content_type = 'application/json'
-        data = request.json if request.json is not None else {}
-
-        # Also add parameters passed via the query string to the data, if any parameters have the same name then the query string has priority
-        query = dict(request.query)
-        data.update(query)
+        data = _request_data()
 
         return http_options_request(trigger_id, **data)
 
@@ -848,11 +859,7 @@ class SpellbookRESTAPI(Bottle):
     def http_get_request(trigger_id):
         """http get request endpoint."""
         response.content_type = 'application/json'
-        data = request.json if request.json is not None else {}
-
-        # Also add parameters passed via the query string to the data, if any parameters have the same name then the query string has priority
-        query = dict(request.query)
-        data.update(query)
+        data = _request_data()
 
         return http_get_request(trigger_id, **data)
 
@@ -862,11 +869,7 @@ class SpellbookRESTAPI(Bottle):
     def http_post_request(trigger_id):
         """http post request endpoint."""
         response.content_type = 'application/json'
-        data = request.json if request.json is not None else {}
-
-        # Also add parameters passed via the query string to the data, if any parameters have the same name then the query string has priority
-        query = dict(request.query)
-        data.update(query)
+        data = _request_data()
 
         return http_post_request(trigger_id, **data)
 
@@ -876,11 +879,7 @@ class SpellbookRESTAPI(Bottle):
     def http_delete_request(trigger_id):
         """http delete request endpoint."""
         response.content_type = 'application/json'
-        data = request.json if request.json is not None else {}
-
-        # Also add parameters passed via the query string to the data, if any parameters have the same name then the query string has priority
-        query = dict(request.query)
-        data.update(query)
+        data = _request_data()
 
         return http_delete_request(trigger_id, **data)
 
@@ -888,11 +887,7 @@ class SpellbookRESTAPI(Bottle):
     def html_request(trigger_id):
         """html request endpoint."""
         response.content_type = 'text/html'
-        data = request.json if request.json is not None else {}
-
-        # Also add parameters passed via the query string to the data, if any parameters have the same name then the query string has priority
-        query = dict(request.query)
-        data.update(query)
+        data = _request_data()
 
         return http_get_request(trigger_id, **data)
 
@@ -901,11 +896,7 @@ class SpellbookRESTAPI(Bottle):
     def qr():
         """qr endpoint."""
         response.content_type = 'image/png'
-        data = request.json if request.json is not None else {}
-
-        # Also add parameters passed via the query string to the data, if any parameters have the same name then the query string has priority
-        query = dict(request.query)
-        data.update(query)
+        data = _request_data(allowed_keys={'message', 'border', 'box_size', 'error', 'version'})
 
         return generate_qr(**data)
 
@@ -957,7 +948,8 @@ class SpellbookRESTAPI(Bottle):
     def save_action(action_id):
         """Save or update an action configuration."""
         response.content_type = 'application/json'
-        return save_action(action_id, **request.json)
+        data = request.json if isinstance(request.json, dict) else {}
+        return save_action(action_id, **data)
 
     @staticmethod
     @output_json
@@ -997,11 +989,7 @@ class SpellbookRESTAPI(Bottle):
     def file_download(trigger_id):
         """file download endpoint."""
         response.content_type = 'image/png'
-        data = request.json if request.json is not None else {}
-
-        # Also add parameters passed via the query string to the data, if any parameters have the same name then the query string has priority
-        query = dict(request.query)
-        data.update(query)
+        data = _request_data()
 
         return file_download(trigger_id, **data)
 
