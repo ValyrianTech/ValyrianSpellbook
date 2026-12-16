@@ -828,7 +828,7 @@ class SpellbookRESTAPI(Bottle):
     def verify_signed_message(trigger_id):
         """verify signed message endpoint."""
         response.content_type = 'application/json'
-        data = _request_data()
+        data = _request_data(allowed_keys={'address', 'message', 'signature', 'data', 'ipfs_object'})
 
         return verify_signed_message(trigger_id, **data)
 
@@ -895,7 +895,7 @@ class SpellbookRESTAPI(Bottle):
     def qr():
         """qr endpoint."""
         response.content_type = 'image/png'
-        data = _request_data()
+        data = _request_data(allowed_keys={'message', 'border', 'box_size', 'error', 'version'})
 
         return generate_qr(**data)
 
