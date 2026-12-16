@@ -474,7 +474,7 @@ class SpellbookRESTAPI(Bottle):
                         value = REDACTED_VALUE
                     REQUESTS_LOG.info('  HEADERS | {}: {}'.format(key, str(value).encode('utf-8')))
 
-            if request.json is not None:
+            if isinstance(request.json, dict):
                 for key, value in _redact(request.json).items():
                     REQUESTS_LOG.info('  BODY | {}: {}'.format(key, str(value).encode('utf-8')))
 

@@ -314,6 +314,25 @@ class TestLogToLogger:
             body_calls = [str(c) for c in mock_req_log.info.call_args_list]
             assert any('BODY' in b for b in body_calls)
 
+    def test_log_to_logger_non_dict_json_body(self):
+        """Test log_to_logger does not log body lines for non-dict JSON body."""
+        with patch('spellbookserver.request') as mock_req, \
+             patch('spellbookserver.response') as mock_resp, \
+             patch('spellbookserver.REQUESTS_LOG') as mock_req_log, \
+             patch('spellbookserver.LOG'):
+            mock_req.remote_addr = '127.0.0.1'
+            mock_req.method = 'POST'
+            mock_req.url = 'http://localhost/save'
+            mock_req.headers = {}
+            mock_req.json = []
+            mock_resp.status = '200 OK'
+
+            api = MagicMock(spec=SpellbookRESTAPI)
+            wrapper = SpellbookRESTAPI.log_to_logger(api, lambda: 'done')
+            result = wrapper()
+            assert result == 'done'
+            assert not any('BODY' in str(c) for c in mock_req_log.info.call_args_list)
+
     def test_log_to_logger_exception(self):
         """Test log_to_logger handles exceptions and logs them."""
         with patch('spellbookserver.request') as mock_req, \
