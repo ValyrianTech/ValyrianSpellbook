@@ -94,7 +94,7 @@ Triggers invoke actions based on specific conditions:
 - **Manual Activation**: Trigger manually via a specific API endpoint (POST).
 - **Dead Man's Switch**: A time-based trigger that sends notifications if not reset periodically.
 
-HTTP trigger endpoints merge parameters from both the JSON request body and the query string (query-string parameters take priority). Only a JSON object body is used — a non-object JSON payload (such as a JSON array) is ignored rather than causing an error.
+HTTP trigger endpoints merge parameters from both the JSON request body and the query string (query-string parameters take priority). Only a JSON object body is used — a non-object JSON payload (such as a JSON array) is ignored rather than causing an error. Endpoints whose downstream function has a fixed parameter list (e.g. the signed-message endpoint and `/api/qr`) filter request data to an allow-list of the accepted keys; the HTTP trigger endpoints themselves still pass arbitrary params through as trigger data.
 
 A stored trigger whose `trigger_type` is not recognized is skipped during bulk trigger checks (`check_triggers`) and reported as an error by single-trigger operations, rather than crashing the check/activate/run flow.
 

@@ -1354,6 +1354,17 @@ class TestTriggerEndpoints:
         mock_verify.assert_called_once_with('trig1')
 
     @patch('spellbookserver.response')
+    @patch('spellbookserver.verify_signed_message')
+    @patch('spellbookserver.request')
+    def test_verify_signed_message_ignores_unknown_keys(self, mock_req, mock_verify, mock_resp):
+        mock_req.json = {'address': 'addr', 'message': 'hello', 'signature': 'sig123', 'data': 'd', 'ipfs_object': 'ipfs', 'unknown_key': 'x'}
+        mock_req.query = {'another_unknown': 'y'}
+        mock_verify.return_value = {'valid': True}
+        result = SpellbookRESTAPI.verify_signed_message('trig1')
+        assert result['valid'] is True
+        mock_verify.assert_called_once_with('trig1', address='addr', message='hello', signature='sig123', data='d', ipfs_object='ipfs')
+
+    @patch('spellbookserver.response')
     @patch('spellbookserver.sign_message')
     @patch('spellbookserver.request')
     def test_sign_message(self, mock_req, mock_sign, mock_resp):
@@ -1532,10 +1543,10 @@ class TestQrEndpoint:
     @patch('spellbookserver.request')
     def test_qr_with_query(self, mock_req, mock_qr, mock_resp):
         mock_req.json = None
-        mock_req.query = {'text': 'hello'}
+        mock_req.query = {'message': 'hello'}
         mock_qr.return_value = b'png_data'
         SpellbookRESTAPI.qr()
-        mock_qr.assert_called_once_with(text='hello')
+        mock_qr.assert_called_once_with(message='hello')
 
     @patch('spellbookserver.response')
     @patch('spellbookserver.generate_qr')
@@ -1547,6 +1558,17 @@ class TestQrEndpoint:
         result = SpellbookRESTAPI.qr()
         assert result == b'png_data'
         mock_qr.assert_called_once_with()
+
+    @patch('spellbookserver.response')
+    @patch('spellbookserver.generate_qr')
+    @patch('spellbookserver.request')
+    def test_qr_ignores_unknown_keys(self, mock_req, mock_qr, mock_resp):
+        mock_req.json = {'message': 'hello', 'border': 2, 'box_size': 32, 'error': 'M', 'version': 5, 'unknown_key': 'x'}
+        mock_req.query = {'another_unknown': 'y'}
+        mock_qr.return_value = b'png_data'
+        result = SpellbookRESTAPI.qr()
+        assert result == b'png_data'
+        mock_qr.assert_called_once_with(message='hello', border=2, box_size=32, error='M', version=5)
 
 
 class TestActionEndpoints:
