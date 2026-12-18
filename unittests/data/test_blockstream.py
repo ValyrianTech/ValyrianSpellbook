@@ -28,6 +28,11 @@ class TestBlockstreamAPIInit:
         assert 'testnet' in api.url
         assert api.testnet is True
 
+    def test_init_custom_url(self):
+        api = BlockstreamAPI(url='https://mempool.space/testnet4/api', testnet=True)
+        assert api.url == 'https://mempool.space/testnet4/api'
+        assert api.testnet is True
+
 
 class TestGetLatestBlock:
     @mock.patch('data.blockexplorers.blockstream.requests.get')

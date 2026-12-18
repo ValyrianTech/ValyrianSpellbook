@@ -18,8 +18,12 @@ class BlockstreamAPI(ExplorerAPI):
     """
     def __init__(self, url='', key='', testnet=False):
         super().__init__(url=url, testnet=testnet)
-        # Set the url of the api depending on testnet or mainnet
-        self.url = 'https://blockstream.info/testnet/api' if self.testnet is True else 'https://blockstream.info/api'
+        # Use an explicitly configured url (e.g. a testnet4 Esplora endpoint)
+        # when given, otherwise fall back to the built-in mainnet/testnet3 urls.
+        if url:
+            self.url = url
+        else:
+            self.url = 'https://blockstream.info/testnet/api' if self.testnet is True else 'https://blockstream.info/api'
 
     def get_latest_block(self):
         """Retrieve the latest block from the blockchain explorer."""
