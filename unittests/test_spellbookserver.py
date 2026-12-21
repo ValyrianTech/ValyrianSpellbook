@@ -632,6 +632,23 @@ class TestSaveLlmConfig:
             assert 'error' in result
             mock_save.assert_not_called()
 
+    @patch('spellbookserver.LOG')
+    @patch('spellbookserver.response')
+    @patch('spellbookserver.save_llm_config')
+    def test_save_llm_config_malformed_json(self, mock_save, mock_resp, mock_log):
+        class _MalformedJsonRequest:
+            @property
+            def json(self):
+                raise ValueError('malformed JSON')
+
+        with patch('decorators.check_authentication') as mock_dec, \
+             patch('spellbookserver.request', new=_MalformedJsonRequest()):
+            mock_dec.return_value = 'OK'
+            result = SpellbookRESTAPI.save_llm_config('test-llm')
+            assert mock_resp.status == 400
+            assert result == {'error': 'Invalid LLM configuration: expected a JSON object'}
+            mock_save.assert_not_called()
+
 
 class TestDeleteLlm:
     @patch('spellbookserver.delete_llm')
