@@ -363,6 +363,16 @@ class TestAddressToScriptErrors:
         with pytest.raises(Exception, match='Unsupported witness version'):
             address_to_script(address)
 
+    def test_p2tr_invalid_witness_program_length(self):
+        address = encode_bech32('bc', 1, [1] * 20)
+        with pytest.raises(ValueError, match='Invalid taproot witness program length'):
+            p2tr_script(address=address)
+
+    def test_address_to_script_invalid_v1_program_length(self):
+        address = encode_bech32('bc', 1, [1] * 20)
+        with pytest.raises(ValueError, match='Invalid taproot witness program length'):
+            address_to_script(address=address)
+
 
 class TestSignatureForm:
     def setup_method(self):
