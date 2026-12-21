@@ -557,6 +557,10 @@ class SpellbookRESTAPI(Bottle):
     @authentication_required
     def save_llm_config(llm_id):
         """Save or update an LLM configuration."""
+        if not isinstance(request.json, dict):
+            LOG.error("Invalid LLM configuration: expected a JSON object")
+            response.status = 400
+            return {'error': 'Invalid LLM configuration: expected a JSON object'}
         save_llm_config(llm_id, request.json)
 
     @staticmethod

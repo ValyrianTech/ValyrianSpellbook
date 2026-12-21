@@ -572,6 +572,9 @@ def save_llm_config(llm_name: str, llm_config: dict):
     """Save or update an LLM configuration and clear cached self-hosted clients."""
     global CLIENTS
 
+    if not isinstance(llm_config, dict):
+        raise ValueError('llm_config must be a dict')
+
     llms_data = load_llms()
 
     # Prevent masked api_key to override existing api_key
@@ -580,7 +583,7 @@ def save_llm_config(llm_name: str, llm_config: dict):
         llm_config['api_key'] = existing_api_key
 
     # if host ends with a trailing /, remove it
-    if llm_config['host'] is not None and llm_config['host'].endswith('/'):
+    if llm_config.get('host') is not None and llm_config['host'].endswith('/'):
         llm_config['host'] = llm_config['host'][:-1]
 
     llms_data[llm_name] = llm_config
