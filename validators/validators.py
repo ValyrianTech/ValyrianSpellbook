@@ -8,7 +8,7 @@ import socket
 from urllib.parse import urlparse
 
 from action.actiontype import ActionType
-from helpers.bech32 import bech32_decode
+from helpers.bech32 import bech32_decode, decode
 from helpers.loghelpers import LOG
 from helpers.pathhelpers import safe_path
 
@@ -329,6 +329,9 @@ def valid_bech32_address(address):
 
     hrp, data = bech32_decode(address)
     if (hrp, data) == (None, None):
+        return False
+
+    if decode(hrp, address) == (None, None):
         return False
 
     from helpers.configurationhelpers import get_use_testnet

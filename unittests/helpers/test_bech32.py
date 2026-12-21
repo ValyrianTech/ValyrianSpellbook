@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 
 from helpers.bech32 import (
+    BECH32_CONST,
+    BECH32M_CONST,
     CHARSET,
     bech32_create_checksum,
     bech32_decode,
@@ -277,3 +279,68 @@ class TestCharset:
 
     def test_charset_no_duplicates(self):
         assert len(set(CHARSET)) == 32
+
+
+class TestBech32m:
+    """Tests for BIP-350 (bech32m / taproot) support."""
+
+    def test_decode_taproot_mainnet(self):
+        witver, witprog = decode('bc', 'bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0')
+        assert witver == 1
+        assert witprog is not None
+        assert len(witprog) == 32
+
+    def test_encode_taproot_mainnet(self):
+        result = encode('bc', 1, bytes.fromhex('79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798'))
+        assert result == 'bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0'
+
+    def test_encode_taproot_testnet(self):
+        result = encode('tb', 1, bytes.fromhex('000000c4a5cad46221b2a187905e5266362b99d5e91c6ce24d165dab93e86433'))
+        assert result == 'tb1pqqqqp399et2xygdj5xreqhjjvcmzhxw4aywxecjdzew6hylgvsesf3hn0c'
+
+    def test_decode_taproot_testnet(self):
+        witver, witprog = decode('tb', 'tb1pqqqqp399et2xygdj5xreqhjjvcmzhxw4aywxecjdzew6hylgvsesf3hn0c')
+        assert witver == 1
+        assert witprog is not None
+        assert len(witprog) == 32
+
+    def test_decode_taproot_mainnet_all_zero(self):
+        witver, witprog = decode('bc', 'bc1pqqqqp399et2xygdj5xreqhjjvcmzhxw4aywxecjdzew6hylgvses7epu4h')
+        assert witver == 1
+        assert witprog is not None
+        assert len(witprog) == 32
+
+    def test_encode_taproot_all_zero(self):
+        result = encode('bc', 1, bytes(32))
+        assert result == 'bc1pqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpqqenm'
+
+    def test_decode_rejects_v1_with_bech32_checksum(self):
+        result = decode('bc', 'bc1pw508d6qejxtdg4y5r3zarvary0c5xw7kw508d6qejxtdg4y5r3zarvary0c5xw7k7grplx')
+        assert result == (None, None)
+
+    def test_decode_rejects_v0_with_bech32m_checksum(self):
+        hrp = 'bc'
+        data = [0] + convertbits([0] * 20, 8, 5)
+        bech = hrp + '1' + ''.join([CHARSET[d] for d in data + bech32_create_checksum(hrp, data, BECH32M_CONST)])
+        assert decode(hrp, bech) == (None, None)
+
+    def test_bech32_verify_checksum_bech32m(self):
+        hrp = 'bc'
+        data = [1] + convertbits([0] * 32, 8, 5)
+        checksum = bech32_create_checksum(hrp, data, BECH32M_CONST)
+        assert bech32_verify_checksum(hrp, data + checksum, BECH32M_CONST) is True
+        assert bech32_verify_checksum(hrp, data + checksum, BECH32_CONST) is False
+
+    def test_bech32_create_checksum_bech32m_default_differs(self):
+        hrp = 'bc'
+        data = [1] + convertbits([0] * 32, 8, 5)
+        bech32m_checksum = bech32_create_checksum(hrp, data, BECH32M_CONST)
+        bech32_checksum = bech32_create_checksum(hrp, data, BECH32_CONST)
+        assert bech32m_checksum != bech32_checksum
+
+    def test_bech32_verify_checksum_default_is_bech32(self):
+        hrp = 'bc'
+        data = [0] + convertbits([0] * 20, 8, 5)
+        checksum = bech32_create_checksum(hrp, data)
+        assert bech32_verify_checksum(hrp, data + checksum) is True
+        assert bech32_verify_checksum(hrp, data + checksum, BECH32_CONST) is True

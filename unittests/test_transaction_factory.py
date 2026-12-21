@@ -6,6 +6,8 @@ from random import choice, randint
 import pytest
 
 from data.transaction import TX
+from helpers.bech32 import bech32_encode, convertbits
+from helpers.bech32 import encode as encode_bech32
 from helpers.privatekeyhelpers import encode_privkey, privkey_to_pubkey
 from helpers.publickeyhelpers import pubkey_to_address
 from helpers.py3specials import encode, safe_hexlify
@@ -37,6 +39,7 @@ from transactionfactory import (
     op_return_script,
     p2pkh_script,
     p2sh_script,
+    p2tr_script,
     p2wpkh_script,
     p2wsh_script,
     serialize,
@@ -81,6 +84,13 @@ class TestTransactionFactory:
         assert p2wsh_script(address=address) == expected
 
     @pytest.mark.parametrize('address, expected', [
+        ["bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0", "512079be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"],
+        ["tb1pqqqqp399et2xygdj5xreqhjjvcmzhxw4aywxecjdzew6hylgvsesf3hn0c", "5120000000c4a5cad46221b2a187905e5266362b99d5e91c6ce24d165dab93e86433"],
+    ])
+    def test_p2tr_script(self, address, expected):
+        assert p2tr_script(address=address) == expected
+
+    @pytest.mark.parametrize('address, expected', [
         ["n4KmgAd3J7ubthHpe9vyLy2xyiVZpF7dPa", "76a914fa2d740fa4d0e741827035d642979f8feca285c988ac"],
         ["n4mLqhrbyJBAwgzfNxF8VSPeHB9nZksEtN", "76a914ff0389655fbebc32d5900d68706196647d2fc49a88ac"],
         ["msXXejbBboyVg9RetjZ3CfJRtboBmQ5kPv", "76a91483bd5aa4370bfe97064085e669c2ecb0cdb763c088ac"],
@@ -92,6 +102,7 @@ class TestTransactionFactory:
         ["36qa5uhG8qE9JFEYKnJ1fKgyfEPJA8Fx9i", "a9143876cdbcba1f0d15f1efc9073cb8be908e5958cf87"],
         ["bc1qnda5w4t7zp00hz79tylsa4kwhmda68puv82yav", "00149b7b47557e105efb8bc5593f0ed6cebedbdd1c3c"],
         ["bc1qlcnha82hwtualy7ky25mr8y2mkkj8r3lgfg299s47yhsxday4lms9zqnq8", "0020fe277e9d5772f9df93d622a9b19c8addad238e3f4250a29615f12f0337a4aff7"],
+        ["bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0", "512079be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"],
     ])
     def test_address_to_script(self, address, expected):
         assert address_to_script(address=address) == expected
@@ -335,6 +346,22 @@ class TestAddressToScriptErrors:
     def test_invalid_bech32_length(self):
         with pytest.raises(Exception, match='Invalid version 0 bech32 address'):
             address_to_script('bc1qnda5w4t7zp00hz79tylsa4kwhmda68puv82yavx')
+
+    def test_invalid_bech32_empty_data(self):
+        with pytest.raises(Exception, match='Invalid version 0 bech32 address'):
+            address_to_script('bc1gmk9yu')
+
+    def test_invalid_bech32_v0_program_length(self):
+        # A v0 address with a 25-byte witness program is rejected by decode().
+        data = [0] + convertbits([0] * 25, 8, 5)
+        address = bech32_encode('bc', data)
+        with pytest.raises(Exception, match='Invalid version 0 bech32 address'):
+            address_to_script(address)
+
+    def test_unsupported_witness_version(self):
+        address = encode_bech32('bc', 2, [1] * 20)
+        with pytest.raises(Exception, match='Unsupported witness version'):
+            address_to_script(address)
 
 
 class TestSignatureForm:
