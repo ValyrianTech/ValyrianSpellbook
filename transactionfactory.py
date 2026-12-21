@@ -506,6 +506,33 @@ def p2wsh_script(address):
     return '0020' + safe_hexlify(scripthash)
 
 
+def p2tr_script(address):
+    """
+    Make a Pay-To-Taproot (P2TR) script
+    This is the type of script used by taproot bech32m addresses -> starting with bc1p (mainnet) or tb1p (testnet)
+
+    1 <x-only pubkey>
+
+    51 20            89 AB CD EF ... (32 bytes)
+    OP_1 Bytes to push Data to push
+
+    20 hex = 32 bytes
+
+    :param address: A Bitcoin address
+    :return: a P2TR script
+    """
+    hrp, _data = bech32_decode(address)
+    _version, decoded = decode_witness_program(hrp=hrp, addr=address)
+    if len(decoded) != 32:
+        raise ValueError(f'Invalid taproot witness program length: {len(decoded)} (expected 32) for address: {address}')
+    if is_python2:  # pragma: no cover
+        output_key = ''.join([chr(a) for a in decoded])
+    else:
+        output_key = bytes(decoded)
+
+    return '5120' + safe_hexlify(output_key)
+
+
 def address_to_script(address):
     """
     Make the script based on the address
@@ -516,12 +543,21 @@ def address_to_script(address):
     if address[0] == '3' or address[0] == '2':
         return p2sh_script(address=address)
     elif address[:3] == 'bc1' or address[:3] == 'tb1':
-        if len(address) == 42:
-            return p2wpkh_script(address=address)
-        elif len(address) == 62:
-            return p2wsh_script(address=address)
-        else:
+        hrp, data = bech32_decode(address)
+        if data is None or len(data) == 0:
             raise ValueError(f'Invalid version 0 bech32 address (length must be 42 or 62): {address}')
+        witness_version = data[0]
+        if witness_version == 0:
+            version, decoded = decode_witness_program(hrp=hrp, addr=address)
+            if version is None:
+                raise ValueError(f'Invalid version 0 bech32 address: {address}')
+            if len(decoded) == 20:
+                return p2wpkh_script(address=address)
+            return p2wsh_script(address=address)
+        elif witness_version == 1:
+            return p2tr_script(address=address)
+        else:
+            raise ValueError(f'Unsupported witness version {witness_version} in bech32 address: {address}')
     else:
         return p2pkh_script(address=address)
 

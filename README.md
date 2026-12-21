@@ -178,10 +178,10 @@ The currently selected block explorer is now stored per-request/per-context (thr
 
 Segwit
 ------
-There currently is partial segwit support. It is possible to send to segwit addresses (including bech32 addresses).
+There currently is partial segwit support. It is possible to send to segwit v0 (bech32) addresses as well as taproot / P2TR addresses (bech32m, BIP-350). Taproot address validation is BIP-350 compliant: witness version 0 addresses must use the bech32 checksum, while witness version 1 and higher addresses must use the bech32m checksum.
 
 What is not possible yet:  
-* sending from segwit addresses (I'm working on it)  
+* sending from segwit/taproot addresses (I'm working on it)  
 * looking up transactions or balances from bech32 addresses (this is because blockchain.info does not support this yet)
 
 
