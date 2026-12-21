@@ -355,12 +355,12 @@ class TestSaveLlmConfig(unittest.TestCase):
     @patch('helpers.llmhelpers.save_to_json_file')
     @patch('helpers.llmhelpers.load_llms')
     def test_save_llm_config_non_dict_raises(self, mock_load, mock_save):
-        """Test saving a non-dict config raises ValueError"""
+        """Test saving a non-dict config raises TypeError"""
         from helpers.llmhelpers import save_llm_config
         
         mock_load.return_value = {}
         
-        with self.assertRaises(ValueError):
+        with self.assertRaises(TypeError):
             save_llm_config('model1', ['not', 'a', 'dict'])
         
         mock_save.assert_not_called()

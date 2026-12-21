@@ -573,7 +573,7 @@ def save_llm_config(llm_name: str, llm_config: dict):
     global CLIENTS
 
     if not isinstance(llm_config, dict):
-        raise ValueError('llm_config must be a dict')
+        raise TypeError('llm_config must be a dict')
 
     llms_data = load_llms()
 
