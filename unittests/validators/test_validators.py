@@ -21,6 +21,7 @@ class TestValidators:
         ['1SansacmMr38bdzGkzruDVajEsZuiZHx9', True, "Normal valid address"],
         ['1BAZ9hiAsMdSyw8CMeUoH4LeBnj7u6D7o8', True, "Normal valid address"],
         ['3AL6xh1qn4m83ni9vfTh6WarHBn1Ew1CZk', True, "Multisig valid address"],
+        ['bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0', True, "Valid taproot address"],
         ['4Robbk6PuJst6ot6ay2DcVugv8nxfJh5y', False, "invalid address, starts with 4"],
         ['1Rlbbk6PuJst6ot6ay2DcVugv8nxfJh5y', False, "invalid address, contains l"],
         ['1RObbk6PuJst6ot6ay2DcVugv8nxfJh5y', False, "invalid address, contains O"],
@@ -328,9 +329,10 @@ class TestValidators:
 
     @pytest.mark.parametrize('address, expected, description', [
         ["BC1QW508D6QEJXTDG4Y5R3ZARVARY0C5XW7KV8F3T4", True, "Valid bech32 address"],
-        ["bc1pw508d6qejxtdg4y5r3zarvary0c5xw7kw508d6qejxtdg4y5r3zarvary0c5xw7k7grplx", True, "Valid bech32 address"],
-        ["BC1SW50QA3JX3S", True, "Valid bech32 address"],
-        ["bc1zw508d6qejxtdg4y5r3zarvaryvg6kdaj", True, "Valid bech32 address"],
+        ["bc1pw508d6qejxtdg4y5r3zarvary0c5xw7kw508d6qejxtdg4y5r3zarvary0c5xw7k7grplx", False, "Invalid: v1 witness with bech32 checksum"],
+        ["BC1SW50QA3JX3S", False, "Invalid: v16 witness with bech32 checksum"],
+        ["bc1zw508d6qejxtdg4y5r3zarvaryvg6kdaj", False, "Invalid: v2 witness with bech32 checksum"],
+        ["bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0", True, "Valid taproot bech32m address"],
 
         ["tc1qw508d6qejxtdg4y5r3zarvary0c5xw7kg3g4ty", False, "Invalid human-readable part"],
         ["bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t5", False, "Invalid checksum"],
@@ -349,6 +351,7 @@ class TestValidators:
     @pytest.mark.parametrize('address, expected, description', [
         ["tb1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3q0sl5k7", True, "Valid bech32 address"],
         ["tb1qqqqqp399et2xygdj5xreqhjjvcmzhxw4aywxecjdzew6hylgvsesrxh6hy", True, "Valid bech32 address"],
+        ["tb1pqqqqp399et2xygdj5xreqhjjvcmzhxw4aywxecjdzew6hylgvsesf3hn0c", True, "Valid taproot bech32m address"],
 
         ["tb1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3q0sL5k7", False, "Mixed case"],
         # ["tb1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3pjxtptv", False, "Non-zero padding in 8-to-5 conversion"],

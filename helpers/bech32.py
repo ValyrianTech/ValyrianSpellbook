@@ -23,6 +23,9 @@
 
 CHARSET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
 
+BECH32_CONST = 1
+BECH32M_CONST = 0x2bc830a3
+
 
 def bech32_polymod(values):
     """Internal function that computes the Bech32 checksum."""
@@ -41,15 +44,15 @@ def bech32_hrp_expand(hrp):
     return [ord(x) >> 5 for x in hrp] + [0] + [ord(x) & 31 for x in hrp]
 
 
-def bech32_verify_checksum(hrp, data):
+def bech32_verify_checksum(hrp, data, const=BECH32_CONST):
     """Verify a checksum given HRP and converted data characters."""
-    return bech32_polymod(bech32_hrp_expand(hrp) + data) == 1
+    return bech32_polymod(bech32_hrp_expand(hrp) + data) == const
 
 
-def bech32_create_checksum(hrp, data):
+def bech32_create_checksum(hrp, data, const=BECH32_CONST):
     """Compute the checksum values given HRP and data."""
     values = bech32_hrp_expand(hrp) + data
-    polymod = bech32_polymod(values + [0, 0, 0, 0, 0, 0]) ^ 1
+    polymod = bech32_polymod(values + [0, 0, 0, 0, 0, 0]) ^ const
     return [(polymod >> 5 * (5 - i)) & 31 for i in range(6)]
 
 
@@ -61,6 +64,16 @@ def bech32_encode(hrp, data):
 
 def bech32_decode(bech):
     """Validate a Bech32 string, and determine HRP and data."""
+    hrp, data = _bech32_split(bech)
+    if hrp is None:
+        return (None, None)
+    if not bech32_verify_checksum(hrp, data) and not bech32_verify_checksum(hrp, data, BECH32M_CONST):
+        return (None, None)
+    return (hrp, data[:-6])
+
+
+def _bech32_split(bech):
+    """Split a Bech32 string into (hrp, data-with-checksum), or (None, None) if malformed."""
     if ((any(ord(x) < 33 or ord(x) > 126 for x in bech)) or
             (bech.lower() != bech and bech.upper() != bech)):
         return (None, None)
@@ -72,9 +85,7 @@ def bech32_decode(bech):
         return (None, None)
     hrp = bech[:pos]
     data = [CHARSET.find(x) for x in bech[pos+1:]]
-    if not bech32_verify_checksum(hrp, data):
-        return (None, None)
-    return (hrp, data[:-6])
+    return (hrp, data)
 
 
 def convertbits(data, frombits, tobits, pad=True):
@@ -112,12 +123,19 @@ def decode(hrp, addr):
         return (None, None)
     if data[0] == 0 and len(decoded) != 20 and len(decoded) != 32:
         return (None, None)
+    # BIP-350: witness version 0 must use the bech32 checksum; version 1+ must use bech32m
+    hrp2, data2 = _bech32_split(addr)
+    expected_const = BECH32_CONST if data[0] == 0 else BECH32M_CONST
+    if not bech32_verify_checksum(hrp2, data2, expected_const):
+        return (None, None)
     return (data[0], decoded)
 
 
 def encode(hrp, witver, witprog):
     """Encode a segwit address."""
-    ret = bech32_encode(hrp, [witver] + convertbits(witprog, 8, 5))
+    data = [witver] + convertbits(witprog, 8, 5)
+    const = BECH32_CONST if witver == 0 else BECH32M_CONST
+    ret = hrp + '1' + ''.join([CHARSET[d] for d in data + bech32_create_checksum(hrp, data, const)])
     if decode(hrp, ret) == (None, None):
         return None
     return ret
