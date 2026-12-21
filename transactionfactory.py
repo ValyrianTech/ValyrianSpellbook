@@ -523,6 +523,8 @@ def p2tr_script(address):
     """
     hrp, _data = bech32_decode(address)
     _version, decoded = decode_witness_program(hrp=hrp, addr=address)
+    if len(decoded) != 32:
+        raise ValueError(f'Invalid taproot witness program length: {len(decoded)} (expected 32) for address: {address}')
     if is_python2:  # pragma: no cover
         output_key = ''.join([chr(a) for a in decoded])
     else:
