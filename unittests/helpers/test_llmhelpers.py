@@ -336,6 +336,35 @@ class TestSaveLlmConfig(unittest.TestCase):
         saved_data = mock_save.call_args[1]['data']
         self.assertEqual(saved_data['model1']['host'], 'http://localhost:8080')
 
+    @patch('helpers.llmhelpers.save_to_json_file')
+    @patch('helpers.llmhelpers.load_llms')
+    def test_save_llm_config_no_host_key(self, mock_load, mock_save):
+        """Test saving config without a host key succeeds"""
+        from helpers.llmhelpers import save_llm_config
+        
+        mock_load.return_value = {}
+        
+        config = {'api_key': 'test-key'}
+        save_llm_config('model1', config)
+        
+        mock_save.assert_called_once()
+        saved_data = mock_save.call_args[1]['data']
+        self.assertIn('model1', saved_data)
+        self.assertEqual(saved_data['model1'], {'api_key': 'test-key'})
+
+    @patch('helpers.llmhelpers.save_to_json_file')
+    @patch('helpers.llmhelpers.load_llms')
+    def test_save_llm_config_non_dict_raises(self, mock_load, mock_save):
+        """Test saving a non-dict config raises TypeError"""
+        from helpers.llmhelpers import save_llm_config
+        
+        mock_load.return_value = {}
+        
+        with self.assertRaises(TypeError):
+            save_llm_config('model1', ['not', 'a', 'dict'])
+        
+        mock_save.assert_not_called()
+
 
 class TestSetDefaultLlm(unittest.TestCase):
     """Test cases for set_default_llm function"""
